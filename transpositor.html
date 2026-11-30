@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261127201931';</script>
+<script>window.APP_VERSAO = '20261130145245';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -212,6 +212,22 @@ body.leitor-aberto{overflow:hidden}
 #leitor.culto #lPaginas{scroll-snap-type:y mandatory;padding:8px 0 0}
 #leitor.culto .l-folha{scroll-snap-align:start;scroll-margin-top:8px}
 #leitor.culto .l-tit{font-size:15px}
+.ga{margin-top:10px}.ga-tit{font-weight:700;font-size:14px}.ga-tit small{font-weight:400;display:block}
+.ga-svg{width:100%;height:auto;background:#fff;border:1px solid var(--borda);border-radius:8px;margin-top:4px}
+.ga-svg text{font-size:11px;fill:#888}.ga-faixa{fill:rgba(40,167,69,.15)}.ga-zero{stroke:#2a9d4a;stroke-width:1}.ga-div{stroke:#ddd;stroke-width:1}.ga-linha{fill:none;stroke:#1f3a5f;stroke-width:2;stroke-linejoin:round}
+.drone-box{border:1px solid var(--borda);border-radius:12px;padding:10px;margin-top:12px}
+.som-t{flex:1;display:flex;flex-direction:column}
+.guia-l{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.guia{display:flex;flex-direction:column;align-items:center;border:1px solid var(--borda);border-radius:8px;padding:2px 8px;min-width:44px}.guia small{font-size:11px;opacity:.7}
+.rp-rot{max-width:150px;font-size:12px;padding:4px}
+.hm-oculta{filter:blur(9px);pointer-events:none}
+.labio-chk,.labio-uso{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;margin:8px 0}
+.labio-uso .b{margin-left:auto}
+.desaq{border:1px solid var(--borda);border-radius:12px;padding:10px;margin:6px 0}
+#descansoBar{position:fixed;left:10px;right:10px;bottom:-200px;z-index:60;background:#1f3a5f;color:#fff;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 4px 18px rgba(0,0,0,.3);transition:bottom .3s}
+#descansoBar.on{bottom:calc(10px + env(safe-area-inset-bottom))}
+#descansoBar span{flex:1;min-width:180px;font-size:13px;opacity:.9}
+#descansoBar.pisca{animation:pisca .5s 2}
+@keyframes pisca{50%{transform:scale(1.03)}}
 .surd-chk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;cursor:pointer}
 .surd-chk input{width:22px;height:22px;margin:0}
 .surd-card .note{margin:6px 0 0}
@@ -297,6 +313,7 @@ body.leitor-aberto{overflow:hidden}
     <div class="card" id="estHoje"></div>
     <div class="card" id="estEtapa"></div>
     <div class="card" id="estDesafios"></div>
+    <details class="card est-area" id="estSom"><summary><span class="ck">🎙️</span><span class="nm">Som do dia (30 s)</span><span class="mt">compare com semanas atrás</span></summary><div class="est-corpo"></div></details>
     <details class="card est-area" id="cardPlano">
       <summary><span class="ck">🗂️</span><span class="nm">Plano de estudo</span><span class="mt">livros</span></summary>
       <div class="est-corpo">
@@ -412,6 +429,12 @@ body.leitor-aberto{overflow:hidden}
       <label>Lá de referência (Hz)<select id="afA4"><option>438</option><option>439</option><option selected>440</option><option>441</option><option>442</option><option>443</option></select></label>
     </div>
     <div class="btns"><button class="b b2" id="afRefC">🔊 Dó escrito (Si♭ real)</button><button class="b b2" id="afRefG">🔊 Sol escrito (Fá real)</button></div>
+    <div class="drone-box"><b>🎵 Drone</b> <small>nota de fundo contínua: toque notas longas e escalas por cima e ajuste até o som "parar de bater"</small>
+      <div class="row"><label>Tom (nota escrita)<select id="drNota"><option value="72" selected>Dó</option><option value="73">Dó♯</option><option value="74">Ré</option><option value="75">Mi♭</option><option value="76">Mi</option><option value="77">Fá</option><option value="78">Fá♯</option><option value="79">Sol</option><option value="80">Lá♭</option><option value="81">Lá</option><option value="82">Si♭</option><option value="83">Si</option></select></label>
+        <label>Volume<select id="drVol"><option value="0.12">baixo</option><option value="0.22" selected>médio</option><option value="0.35">alto</option></select></label></div>
+      <label class="chk"><input type="checkbox" id="drQuinta" checked> Com a quinta (soa como acorde aberto)</label>
+      <button class="b" id="drBtn" style="width:100%;margin-top:6px">🎵 Ligar drone</button>
+      <p class="note" style="margin:4px 0 0">Use fone (de preferência só um lado) para o microfone do afinador não ouvir o drone. Para treinar em todos os tons, suba meio tom a cada 2 minutos.</p></div>
     <p class="note">Como afinar: aqueça 5 min, toque Sol e Dó do meio (notas abertas) e mexa só na bomba geral até ficarem no centro. Depois toque Ré grave (1+3) e Dó♯ grave (1+2+3): elas saem altas, e você corrige estendendo a bomba da 3ª válvula. O afinador mostra a nota já escrita para o trompete.</p>
   </section>
 
@@ -459,7 +482,8 @@ Aquilo que fui não sou mais,"></textarea>
     <div id="cifraRes" hidden>
       <p id="cifraInfo" style="font-weight:600;margin:12px 0 0"></p>
       <pre id="cifraOut"></pre>
-      <div class="btns"><button class="b b2" id="btnCopyCifra">Copiar</button><button class="b" id="btnCifraCulto">➕ Mandar para o Culto</button></div>
+      <div class="btns"><button class="b b2" id="btnCopyCifra">Copiar</button><button class="b" id="btnCifraCulto">➕ Mandar para o Culto</button><button class="b b2" id="btnGuia">🎯 Notas-guia (preenchimento)</button></div>
+      <div id="cifraGuia" hidden></div>
     </div>
   </section>
 
@@ -885,6 +909,118 @@ function transporTexto(texto, modo, tomOrigem, st) {
   return { texto: atualizarTom(f(texto, st, bem), st), de: tomOrigem, para: novo };
 }
 
+// ---------- MIDI: lê o arquivo e tira a melodia (hinos da igreja viram exercício com correção) ----------
+function lerMidi(buf) {
+  const b = new Uint8Array(buf); let p = 0;
+  const u32 = () => (b[p++] << 24 | b[p++] << 16 | b[p++] << 8 | b[p++]) >>> 0, u16 = () => b[p++] << 8 | b[p++];
+  const vlq = () => { let v = 0, c; do { c = b[p++]; v = (v << 7) | (c & 127); } while (c & 128 && p < b.length); return v; };
+  const tag = () => String.fromCharCode(b[p++], b[p++], b[p++], b[p++]);
+  if (tag() !== 'MThd') throw new Error('não é um arquivo MIDI');
+  const hl = u32(), ini = p; u16(); const nt = u16(), div = u16(); p = ini + hl;
+  const ppq = div & 0x8000 ? 480 : div;
+  const out = { ppq, tracks: [], tempo: 500000, num: 4, den: 4, sf: null };
+  for (let k = 0; k < nt && p < b.length; k++) {
+    if (tag() !== 'MTrk') break;
+    const len = u32(), fim = p + len, tr = { nome: '', notas: [] }, abertas = {};
+    let t = 0, st = 0;
+    while (p < fim) {
+      t += vlq(); let s = b[p];
+      if (s & 128) p++; else s = st;
+      if (s === 0xFF) {
+        const ty = b[p++], l = vlq(), d = b.subarray(p, p + l); p += l;
+        if (ty === 3 && !tr.nome) tr.nome = String.fromCharCode(...d);
+        else if (ty === 0x51 && t === 0 || ty === 0x51 && out.tempo === 500000) out.tempo = d[0] << 16 | d[1] << 8 | d[2];
+        else if (ty === 0x58 && t === 0) { out.num = d[0]; out.den = Math.pow(2, d[1]); }
+        else if (ty === 0x59 && out.sf == null) out.sf = d[0] > 127 ? d[0] - 256 : d[0];
+      } else if (s === 0xF0 || s === 0xF7) { p += vlq(); }
+      else {
+        st = s; const ty = s >> 4, ch = s & 15;
+        if (ty === 0xC || ty === 0xD) { p++; continue; }
+        const a1 = b[p++], a2 = b[p++];
+        if (ty === 9 && a2 > 0) (abertas[a1] = abertas[a1] || []).push({ t, ch });
+        else if (ty === 8 || ty === 9) { const l = abertas[a1]; if (l && l.length) { const o = l.shift(); if (t > o.t) tr.notas.push({ p: a1, t: o.t, d: t - o.t, ch: o.ch }); } }
+      }
+    }
+    p = fim; out.tracks.push(tr);
+  }
+  return out;
+}
+// Melodia: a faixa da voz principal (soprano/melodia/voz/trompete), senão a mais aguda; acordes viram a nota de cima.
+// Devolve as notas em semicolcheias (som real), a armadura (sf) e o andamento.
+function melodiaDoMidi(mi, faixa) {
+  const com = mi.tracks.filter(t => t.notas.some(n => n.ch !== 9));
+  if (!com.length) throw new Error('o MIDI não tem notas');
+  // pontua cada faixa: nome de voz/melodia, região de soprano, notas não muito curtas (enfeites de flauta perdem)
+  const pontos = t => {
+    const ps = t.notas.filter(n => n.ch !== 9), alt = ps.map(n => n.p).sort((x, y) => x - y), dur = ps.map(n => n.d).sort((x, y) => x - y);
+    const med = alt[alt.length >> 1], durMed = dur[dur.length >> 1], nm = t.nome || '';
+    let v = med / 10;
+    if (/sopran|mulher|\bvoz\b|voice|melod|canto|lead|sopro/i.test(nm)) v += 50;
+    if (/trompete|trumpet|\btrp\b/i.test(nm)) v += 30;
+    if (/baix|bass|tenor|contral|\balto\b|homens|piano|harmon|[oó]rg|cord|string|viol|cello|bater|drum|flaut|flute|picc|fagot|tromb|trompa\b|clarin|sax|obo|guitar/i.test(nm)) v -= 50;
+    if (med >= 60 && med <= 77) v += 20;
+    if (durMed < mi.ppq / 4) v -= 15;
+    if (ps.length < 8) v -= 30;
+    return v;
+  };
+  const tr = faixa != null && mi.tracks[faixa] && mi.tracks[faixa].notas.length ? mi.tracks[faixa] : com.slice().sort((a, b) => pontos(b) - pontos(a))[0];
+  const u = mi.ppq / 4, tol = mi.ppq / 16;
+  const ns = tr.notas.filter(n => n.ch !== 9).sort((a, b) => a.t - b.t || b.p - a.p);
+  const top = [];
+  ns.forEach(n => { const l = top[top.length - 1]; if (l && Math.abs(n.t - l.t) <= tol) { if (n.p > l.p) { l.p = n.p; l.d = n.d; } } else top.push({ ...n }); });
+  const notas = [];
+  top.forEach((n, i) => {
+    const s = Math.round(n.t / u), prox = top[i + 1] ? Math.round(top[i + 1].t / u) : Infinity;
+    let d = Math.max(1, Math.round((n.t + n.d) / u) - s); d = Math.min(d, prox - s);
+    if (d > 0) notas.push({ m: n.p, s, d });
+  });
+  const barU = Math.round(mi.num * 16 / mi.den);
+  const faixas = mi.tracks.map((t, i) => ({ i, nome: t.nome || 'Faixa ' + i, n: t.notas.filter(x => x.ch !== 9).length })).filter(f => f.n);
+  return { notas, barU, beats: Math.max(1, Math.round(barU / 4)), bpm: Math.round(60000000 / mi.tempo), sf: mi.sf, faixa: mi.tracks.indexOf(tr), faixas, compassos: Math.ceil((notas.length ? notas[notas.length - 1].s + notas[notas.length - 1].d - Math.floor(notas[0].s / barU) * barU : 0) / barU) };
+}
+// Monta o exercício do app (notas escritas para trompete em Si♭, em semicolcheias) de um trecho da melodia.
+// de/ate: compassos (1 = primeiro com nota); desloc: semitons (tom surpresa)
+function exercicioDoHino(mel, titulo, de, ate, desloc) {
+  desloc = desloc || 0;
+  if (!mel.notas.length) throw new Error('melodia vazia');
+  const s0 = Math.floor(mel.notas[0].s / mel.barU) * mel.barU;
+  const a = s0 + (de - 1) * mel.barU, b = ate ? s0 + ate * mel.barU : Infinity;
+  const sel = mel.notas.filter(n => n.s >= a && n.s < b);
+  if (!sel.length) throw new Error('trecho sem notas');
+  // oitava confortável para o trompete (escrito entre fá♯3 e lá5, centro perto do dó5)
+  let w0 = sel.map(n => n.m + 2 + desloc), oit = 0;
+  const med = w0.slice().sort((x, y) => x - y)[w0.length >> 1];
+  oit = Math.round((70 - med) / 12) * 12;
+  while (Math.max(...w0) + oit > 81 && Math.min(...w0) + oit - 12 >= 54) oit -= 12;
+  while (Math.min(...w0) + oit < 54 && Math.max(...w0) + oit + 12 <= 81) oit += 12;
+  const notas = []; let pos = a;
+  sel.forEach(n => { if (n.s > pos) notas.push({ w: null, d: n.s - pos }); const fim = Math.min(n.s + n.d, b); notas.push({ w: n.m + 2 + desloc + oit, d: fim - n.s }); pos = fim; });
+  const sobra = (pos - s0) % mel.barU; if (sobra) notas.push({ w: null, d: mel.barU - sobra });
+  const sf = mel.sf != null ? mel.sf : detectKey(sel.map(n => ({ m: n.m, d: n.d }))).fifths;
+  return { titulo, notas, bpm: Math.max(50, Math.min(140, mel.bpm || 80)), beats: mel.beats, fifthsW: transposeFifths(sf, 2 + desloc), semRampa: true };
+}
+// Notas-guia de uma cifra: para cada acorde, a 3ª ou a 7ª mais perto da nota anterior (escritas, região do trompete)
+function notasGuia(texto, semis) {
+  const out = []; let prev = 69;
+  for (const l of String(texto).split(/\r?\n/)) {
+    if (!isChordLine(l)) continue;
+    const linha = [];
+    for (const tok of l.trim().split(/\s+/)) {
+      const mm = tok.match(CHORD_RE); if (!mm) continue;
+      const root = pcOf(mm[1]), q = mm[2] || '';
+      const dim = /dim|º|°|ø|m7b5/.test(q), menor = dim || /^m(?!aj)/.test(q);
+      const cands = [root + (menor ? 3 : 4)];
+      if (/maj7|7M|7\+|M7/.test(q)) cands.push(root + 11); else if (/[79]|11|13/.test(q)) cands.push(root + (/(dim|º|°)7/.test(q) ? 9 : 10));
+      let best = null;
+      for (const c of cands) for (let o = 4; o <= 6; o++) { const w = mod(c + semis, 12) + 12 * o; if (w < 60 || w > 77) continue; if (best == null || Math.abs(w - prev) < Math.abs(best - prev)) best = w; }
+      if (best == null) continue;
+      prev = best; linha.push({ acorde: tok, w: best });
+    }
+    if (linha.length) out.push(linha);
+  }
+  return out;
+}
+
 // ---------- Áudio: detecção de altura (YIN) e segmentação ----------
 // Modo surdina (wah-wah / Harmon): opção do usuário, desligada por padrão. Desligada, nada muda na análise.
 function surdinaOn() { try { return typeof localStorage !== 'undefined' && localStorage.getItem('tp_surdina') === '1'; } catch (e) { return false; } }
@@ -1091,7 +1227,7 @@ function quantize(notes, bpm, grid, t0) {
   return flat;
 }
 
-if (typeof module !== 'undefined') module.exports = { surdinaOn, yin, avaliar, detectTempo, fifthsOfName, INSTR, spell, letterName, detectKey, toMeasures, writtenView, shiftToTarget, toABC, toLetters, parseMusicXML, toMusicXML, lettersToModel, transporTexto, guessTomAcordes, guessTomNotas, analyzeAudio, quantize, keyName, MAJ_NAME, transposeFifths, barUnitsOf, flatten, isNoteLine };
+if (typeof module !== 'undefined') module.exports = { lerMidi, melodiaDoMidi, exercicioDoHino, notasGuia, surdinaOn, yin, avaliar, detectTempo, fifthsOfName, INSTR, spell, letterName, detectKey, toMeasures, writtenView, shiftToTarget, toABC, toLetters, parseMusicXML, toMusicXML, lettersToModel, transporTexto, guessTomAcordes, guessTomNotas, analyzeAudio, quantize, keyName, MAJ_NAME, transposeFifths, barUnitsOf, flatten, isNoteLine };
 </script>
 <script>/**
  * @licstart The following is the entire license notice for the
@@ -1306,7 +1442,7 @@ const AREAS = [
     dica: 'Afinação por cima do bordão (nota de fundo). Ouça os intervalos contra a tônica.',
     gerar(n, dia) {
       const tons = [[0], [0, 5, 7], [0, 5, 7, 10, 2], [0, 5, 7, 10, 2, 3, 9], [0, 5, 7, 10, 2, 3, 9, 8, 4], [0, 5, 7, 10, 2, 3, 9, 8, 4, 1, 11, 6]][Math.min(5, n - 1)];
-      const pc = tons[dia % tons.length];
+      const pc = tons[((dia * 2654435761) >>> 0) % tons.length];   // tom sorteado por dia (prática intercalada)
       const menor = n >= 7 && dia % 2 === 1;
       const esc = menor ? ESCALA_MENOR : ESCALA_MAIOR;
       const duas = n >= 6;
@@ -1434,6 +1570,10 @@ function arbanPrimeiro(k) {
 const ORDEM_MIN = { aquec: 6, longas: 4, flow: 6, flex: 8, tecnica: 7, artic: 5, escalas: 5, ritmo: 8, ouvido: 6, repert: 5 };
 AREAS.sort((a, b) => Object.keys(ORDEM_MIN).indexOf(a.id) - Object.keys(ORDEM_MIN).indexOf(b.id));
 AREAS.forEach(a => { if (ORDEM_MIN[a.id]) a.min = ORDEM_MIN[a.id]; });
+// Extra (fora do plano do dia e dos níveis): hinos da igreja em MIDI, do Drive do Lucas, viram exercício com correção
+AREAS.push({ id: 'hmidi', nome: 'Hinos com correção (MIDI)', icone: '🎼', min: 0, tipo: 'midi', extra: true,
+  ref: 'Hinos da igreja em MIDI (do seu Drive): o app tira a melodia, escreve para trompete em Si♭ e corrige nota por nota. É extra: não entra no plano do dia nem mexe nos níveis.',
+  dica: 'Toque como no culto: som cheio, respiração no fim das frases, sem parar nos erros.' });
 
 // ---------- Tocar de ouvido ----------
 const MELODIAS_DP = [ // domínio público, em semitons a partir da tônica (maior)
@@ -1538,16 +1678,23 @@ const CICLO = [
 // dia da semana do hojeN (0 = domingo); diaNum conta dias desde 01/01/1970, uma quinta-feira
 const diaSemana = hojeN => (hojeN + 4) % 7;
 function cicloDoDia(P, hojeN) { const c = P.diaCulto == null ? 0 : P.diaCulto; return CICLO[(diaSemana(hojeN) - c + 7) % 7]; }
+// Estado do lábio marcado hoje (check-in): 'ok', 'cansado' ou 'dolorido'
+const labioHoje = (P, hojeN) => (P.labioEstado && P.labioEstado.dia === hojeN) ? P.labioEstado.e : 'ok';
 function planoDoDia(P, hojeN, total) {
+  const lab = labioHoje(P, hojeN);
+  const corrido = total === 15 || lab === 'dolorido';   // dia corrido (bebê) ou lábio dolorido: só o essencial
   total = total === 45 ? 45 : 60;
-  const ciclo = cicloDoDia(P, hojeN), culto = ciclo === CICLO[0];
-  const normalHoje = P.cultoTreinoNormal === String(hojeN);   // no dia do culto dá para pedir o treino normal
-  if (culto && !normalHoje) total = 15;   // dia de culto: só aquecer (10–15 min) antes do culto
+  if (lab === 'cansado') total = 45;
+  const ciclo0 = cicloDoDia(P, hojeN), culto = ciclo0 === CICLO[0] || corrido;
+  const ciclo = corrido && ciclo0 !== CICLO[0] ? { nome: lab === 'dolorido' ? 'Lábio dolorido: só o essencial' : 'Dia corrido', carga: 'mínima', peso: CICLO[0].peso } : ciclo0;
+  const normalHoje = !corrido && P.cultoTreinoNormal === String(hojeN);   // no dia do culto dá para pedir o treino normal
+  if (culto && !normalHoje) total = 15;   // dia de culto / dia corrido: só aquecer (10–15 min)
   const aq = ORDEM_MIN.aquec;
-  let ids = AREAS.map(a => a.id).filter(id => id !== 'aquec');
+  let ids = AREAS.filter(a => !a.extra).map(a => a.id).filter(id => id !== 'aquec');
   const forca = Object.fromEntries(ids.map(id => [id, forcaArea(P, id)]));
   const fraq = id => forca[id] == null ? 0.5 : Math.max(0, Math.min(1, (95 - forca[id]) / 45));
-  const pesoDia = id => culto && normalHoje ? 1 : (ciclo.peso[id] || 0);
+  // lábio cansado: metade do peso no que mais força (flexibilidade/registro e técnica)
+  const pesoDia = id => (culto && normalHoje ? 1 : (ciclo.peso[id] || 0)) * (lab === 'cansado' && (id === 'flex' || id === 'tecnica') ? 0.5 : 1);
   const fora = ids.filter(id => !pesoDia(id));
   ids = ids.filter(id => pesoDia(id));
   if (total === 45 && ids.length > 6) {
@@ -1567,7 +1714,7 @@ function planoDoDia(P, hojeN, total) {
   for (let i = 0; dif !== 0 && i < 50; i++) { const id = ord[i % ord.length]; if (dif > 0) { min[id]++; dif--; } else if (min[id] > 3) { min[id]--; dif++; } }
   // foco: as 2 áreas mais fracas que já têm nota e ainda não passam de 85
   const foco = ids.filter(id => forca[id] != null && forca[id] <= 85).sort((a, b) => forca[a] - forca[b]).slice(0, 2);
-  return { total, min, fora, foco, ids: ['aquec', ...ids], ciclo };
+  return { total, min, fora, foco, ids: ['aquec', ...ids], ciclo, labio: lab, corrido };
 }
 
 // ---------- Etapas da metodologia (metodologia-trompete.md, Parte 2) ----------
@@ -1725,7 +1872,7 @@ function dicaValvula(w, cents) {
   return { valvulas: v, texto: t };
 }
 
-if (typeof module !== 'undefined') module.exports = { CICLO, cicloDoDia, diaSemana, ETAPAS, LIVROS_REF, etapaAtual, etapaPelosNiveis, criteriosEtapa, planoDoDia, forcaArea, trechoDificil, desafiosDaSemana, AREAS, NIVEL_MAX, fraseOuvido, exercicioModelo, exercicioTempos, progressoPadrao, registrarNota, sequenciaDias, dicaValvula, DEDILHADO, NOMES_PT, diaNum, nomeEscrito };
+if (typeof module !== 'undefined') module.exports = { labioHoje, CICLO, cicloDoDia, diaSemana, ETAPAS, LIVROS_REF, etapaAtual, etapaPelosNiveis, criteriosEtapa, planoDoDia, forcaArea, trechoDificil, desafiosDaSemana, AREAS, NIVEL_MAX, fraseOuvido, exercicioModelo, exercicioTempos, progressoPadrao, registrarNota, sequenciaDias, dicaValvula, DEDILHADO, NOMES_PT, diaNum, nomeEscrito };
 </script>
 <script>// ===== Interface =====
 const $ = id => document.getElementById(id);
@@ -2164,6 +2311,23 @@ function cifraParaPartitura() {
   } catch (e) { toast(e.message); }
 }
 
+// Notas-guia (3ª e 7ª de cada acorde, andando por grau) para fazer preenchimentos sem atrapalhar a congregação
+function mostrarNotasGuia() {
+  const escG = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const texto = $('cifraTxt').value; if (!texto.trim()) { toast('Cole uma cifra de acordes primeiro.'); return; }
+  if (cifraModo() !== 'acordes') { toast('As notas-guia saem de cifra de acordes (não de notas em letras).'); return; }
+  const src = $('cifraSrc').value, semis = INSTR.Bb.off - INSTR[src].off;
+  const linhas = notasGuia(texto, semis);
+  if (!linhas.length) { toast('Não achei linhas de acordes nessa cifra.'); return; }
+  const PT = { C: 'Dó', D: 'Ré', E: 'Mi', F: 'Fá', G: 'Sol', A: 'Lá', B: 'Si' };
+  const tom = $('cifraTom').value.trim() || guessTomAcordes(texto);
+  const fW = transposeFifths(fifthsOfName(tom), semis);
+  const nome = w => { const l = letterName(spell(w, fW), false); return (PT[l[0]] || l[0]) + l.slice(1).replace('#', '♯').replace('b', '♭'); };
+  $('cifraGuia').innerHTML = `<div class="ga-tit">🎯 Notas-guia para trompete em Si♭ <small>toque essas notas longas nos finais de frase e nos espaços da melodia; cada uma é a 3ª ou a 7ª do acorde, andando o mínimo possível</small></div>` +
+    linhas.map(l => `<div class="guia-l">${l.map(x => `<span class="guia"><small>${escG(x.acorde)}</small><b>${escG(nome(x.w))}</b></span>`).join('')}</div>`).join('');
+  $('cifraGuia').hidden = false;
+}
+
 // ---------- Início ----------
 window.addEventListener('DOMContentLoaded', () => {
   fillSelects();
@@ -2173,6 +2337,7 @@ window.addEventListener('DOMContentLoaded', () => {
   $('audioFile').onchange = e => openAudio(e.target.files[0]);
   $('scoreFile').onchange = e => openScore(e.target.files[0]);
   $('btnTransp').onclick = transporCifra;
+  if ($('btnGuia')) $('btnGuia').onclick = mostrarNotasGuia;
   $('btnCifraPart').onclick = cifraParaPartitura;
   $('btnCopyCifra').onclick = () => copy('cifraOut');
   $('btnCopyLetras').onclick = () => copy('letras');
@@ -2449,10 +2614,12 @@ function mostrarCorrecao(el, r, ex, area, pt) {
     <div class="metr"><span>Notas certas <b>${pct(r.pNotas)}</b></span><span>Ritmo <b>${pct(r.pRitmo)}</b></span><span>Afinação <b>${pct(r.pAfin)}</b></span><span>Média <b>${r.mediaC > 0 ? '+' : ''}${r.mediaC}¢</b></span></div>
     <div class="chips">${chips}</div><ul class="dicas">${dicas.map(d => `<li>${esc(d)}</li>`).join('')}</ul>`;
   acoesDepois(el, r, ex, area);
+  if (ex._aoCorrigir) ex._aoCorrigir(r.nota, el);
   if (ex._treino) {   // trecho difícil: só treino, não mexe em nível, andamento nem parte do dia
     el.insertAdjacentHTML('afterbegin', `<p class="subiu ${r.nota > 80 ? '' : 'nao'}">${r.nota > 80 ? 'Trecho limpo! Agora volte ao exercício completo e grave valendo nota.' : 'Repita o trecho mais algumas vezes, devagar, até sair limpo.'}</p>`);
     return;
   }
+  avisoCansaco(el, r.nota);
   const rampa = ex._bpmUsado && !ex.semRampa && P.rampaOn !== false ? { bpm: ex._bpmUsado, meta: ex.bpm } : null;
   const msg = registrarNota(P, area, r.nota, hoje, rampa); salvar(); desenharCabecalho();
   if (area === 'aquec') concluirAquecimento();   // aquecimento vale pelo fato de ter tocado, não pela nota
@@ -2464,6 +2631,176 @@ function mostrarCorrecao(el, r, ex, area, pt) {
   }
   atualizarResumo(area);
   const nb = $('est_' + area) && $('est_' + area).querySelector('.nivel-ctl b'); if (nb) nb.textContent = P.nivel[area];
+}
+
+// ---------- Lábio: tocar 1, descansar 1 (medidor), sinal de cansaço e desaquecimento pós-culto ----------
+let descansoAte = 0, descansoTimer = null;
+const notasSessao = [];
+let cantarAgora = null;
+function registrarLabio(seg, cantarFn) {
+  if (!(seg > 3)) return;
+  cantarAgora = cantarFn || null;
+  P.labio_s = P.labio_s || {}; P.labio_s[hoje] = (P.labio_s[hoje] || 0) + Math.round(seg); salvar();
+  descansoAte = Date.now() + Math.max(15, Math.min(180, seg)) * 1000;
+  mostrarDescanso();
+  const u = $('estHoje') && $('estHoje').querySelector('.labio-uso b'); if (u) u.textContent = Math.round(P.labio_s[hoje] / 60) + ' min';
+}
+function mostrarDescanso() {
+  let bar = $('descansoBar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'descansoBar'; document.body.appendChild(bar); }
+  clearInterval(descansoTimer);
+  const tick = () => {
+    const s = Math.ceil((descansoAte - Date.now()) / 1000);
+    if (s <= 0) { clearInterval(descansoTimer); bar.classList.remove('on'); if (descansoAte) toastE('💋 Lábio descansado: pode tocar.'); descansoAte = 0; return; }
+    bar.innerHTML = `<b>💤 Descanso do lábio ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b><span>Descanse o mesmo tempo que tocou. Enquanto isso: cante o trecho, dedilhe sem tocar ou leia a próxima parte.</span>${cantarAgora ? '<button class="b mini" data-cantar>🎤 Cantar o trecho</button>' : ''}<button class="b b2 mini" data-pula>Já descansei</button>`;
+    const bc = bar.querySelector('[data-cantar]'); if (bc) bc.onclick = () => cantarAgora && cantarAgora();
+    bar.querySelector('[data-pula]').onclick = () => { descansoAte = 0; clearInterval(descansoTimer); bar.classList.remove('on'); };
+  };
+  bar.classList.add('on'); tick(); descansoTimer = setInterval(tick, 1000);
+}
+function podeTocar() {
+  if (Date.now() < descansoAte) {
+    const bar = $('descansoBar'); if (bar) { bar.classList.remove('pisca'); void bar.offsetWidth; bar.classList.add('pisca'); }
+    toastE('💤 Ainda no descanso do lábio. Toque em "Já descansei" se quiser seguir.');
+    return false;
+  }
+  return true;
+}
+// Cansaço: duas gravações seguidas bem abaixo da melhor do dia (com a melhor já boa) = o lábio está cedendo
+function avisoCansaco(el, nota) {
+  notasSessao.push(nota);
+  const n = notasSessao.length; if (n < 3) return;
+  const melhor = Math.max(...notasSessao.slice(0, -2)), [a, b] = notasSessao.slice(-2);
+  if (melhor >= 70 && a <= melhor - 15 && b <= melhor - 15) {
+    el.insertAdjacentHTML('afterbegin', `<p class="subiu nao">😮‍💨 <b>Sinal de cansaço:</b> as duas últimas notas caíram bem abaixo da sua melhor de hoje (${melhor}). Pare de forçar: descanse 5 min, faça só canto/ouvido, ou encerre por hoje. Lábio cansado tocando aprende o jeito errado.</p>`);
+    notasSessao.length = 0;
+  }
+}
+// Desaquecimento depois do culto ou ensaio (4 min suaves): salva o lábio para o dia seguinte
+function desaquecer() {
+  const box = $('desaqBox'); if (!box) return;
+  if (box.innerHTML) { box.innerHTML = ''; return; }
+  const passos = [
+    ['Notas longas pp, descendo', 'Sol do meio (escrito) e desça meio tom por vez até o Dó do meio, bem suave (pp), 4 tempos cada. Sem pressão.'],
+    ['Ligaduras lentas no grave', 'Sol–Dó do meio (aberto) e Fá♯–Si (2ª válvula), devagar e suave, 4 vezes cada.'],
+    ['Graves e soltos', 'Dó grave e Fá♯ grave, notas longas pp, relaxando o canto da boca a cada respiração.'],
+    ['Lábios livres', 'Sem o trompete: vibre os lábios soltos (como "brrr" de cavalo) por 20 s e massageie com os dedos.'],
+  ];
+  box.innerHTML = `<div class="desaq"><b>⛪ Desaquecimento (4 min)</b><p class="note" style="margin:4px 0">Logo depois do culto ou ensaio, no mesmo dia. Amanhã o app já vem com o dia leve.</p>
+    <ol class="passos">${passos.map(([t, d]) => `<li><b>${esc(t)}:</b> ${esc(d)}</li>`).join('')}</ol>
+    <div class="btns"><button class="b" data-dq="ini">▶ Começar (1 min por passo)</button><button class="b b2" data-dq="ok">✅ Fiz o desaquecimento</button></div><div class="est-status" data-dq-st></div></div>`;
+  const st = box.querySelector('[data-dq-st]');
+  box.querySelector('[data-dq=ini]').onclick = e => {
+    const bt = e.currentTarget; bt.disabled = true; manterTela(true);
+    let k = 0, s = 60;
+    const t = setInterval(() => {
+      st.textContent = `Passo ${k + 1} de ${passos.length} · ${passos[k][0]} · ${s}s`;
+      if (--s < 0) { k++; s = 60; if (k < passos.length) toastE('➡️ ' + passos[k][0]); }
+      if (k >= passos.length) { clearInterval(t); st.textContent = 'Pronto! Lábio desaquecido.'; bt.disabled = false; manterTela(false); marcarDesaq(); }
+    }, 1000);
+  };
+  box.querySelector('[data-dq=ok]').onclick = marcarDesaq;
+}
+function marcarDesaq() { P.desaq = P.desaq || {}; P.desaq[hoje] = true; salvar(); toastE('✅ Desaquecimento feito. Bom descanso!'); desenharCabecalho(); }
+
+// ---------- Música x técnica e hinos de cor (revisão espaçada) ----------
+const MUSICA = ['repert', 'ouvido', 'hmidi'];
+function linhaMusica(pd) {
+  const f = P.feito[hoje] || []; const feitos = pd.ids.filter(id => f.includes(id));
+  const tot = feitos.reduce((s, id) => s + (pd.min[id] || 0), 0); if (!tot) return '';
+  const mus = feitos.filter(id => MUSICA.includes(id)).reduce((s, id) => s + (pd.min[id] || 0), 0), pc = Math.round(mus / tot * 100);
+  return `<div class="labio-uso">🎵 Música hoje: <b>${pc}%</b> do tempo <small>(meta: metade em música — hino, de ouvido, hinos com correção)</small></div>`;
+}
+function linhaDecor() {
+  const dev = (P.decor || []).filter(d => d.prox <= hojeN); if (!dev.length) return '';
+  return `<div class="labio-uso">🧠 Revisar de cor hoje: ${dev.map(d => `<button class="b b2 mini" data-revisar="${esc(d.i)}">🎼 ${esc(d.n)}</button>`).join('')}</div>`;
+}
+// Hino de cor tocado: acima de 80 o intervalo dobra (1, 2, 4, 8… dias); abaixo, volta a 1 dia
+function revisarDecor(i, nota) {
+  const d = (P.decor || []).find(x => x.i === i); if (!d) return null;
+  d.int = nota > 80 ? Math.min(60, (d.int || 1) * 2) : 1; d.prox = hojeN + d.int; salvar();
+  return d.int;
+}
+
+// ---------- Hinos com correção (MIDI do Drive) ----------
+let hmPendente = null;
+const semAc = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const TOM_PT = { C: 'Dó', D: 'Ré', E: 'Mi', F: 'Fá', G: 'Sol', A: 'Lá', B: 'Si' };
+const nomeTom = fW => { const n = MAJ_NAME[fW] || 'C'; return TOM_PT[n[0]] + (n[1] === '#' ? '♯' : n[1] === 'b' ? '♭' : '') + ' maior'; };
+async function baixarMidi(n) {
+  const chave = 'https://midi.transpositor/' + n.i;
+  try { const c = await caches.open('tp_midi'); const r = await c.match(chave); if (r) return await r.arrayBuffer(); } catch (e) {}
+  const buf = await window.nuvem.baixar(n.i);
+  try { const c = await caches.open('tp_midi'); await c.put(chave, new Response(buf.slice(0))); } catch (e) {}
+  return buf;
+}
+function desenharMidi(a, el) {
+  const itens = window.nuvem ? window.nuvem.itens().filter(n => n.g === 'm') : [];
+  if (!itens.length) {
+    el.innerHTML = `<p class="ref">${esc(a.ref)}</p><p class="note">Os hinos em MIDI vêm do índice da nuvem. Na aba ⛪ Culto, entre com o Google (faixa ☁️) e toque em 🔄 para atualizar o índice.</p>`;
+    return;
+  }
+  if (hmPendente) { const n = itens.find(x => x.i === hmPendente); hmPendente = null; if (n) return abrirHinoMidi(a, el, n, { cor: true }); }
+  el.innerHTML = `<p class="ref">${esc(a.ref)}</p><input type="search" class="hm-busca" placeholder="🔍 Nome do hino (${itens.length} hinos)"><div class="hm-lista"></div>`;
+  const lista = el.querySelector('.hm-lista'), busca = el.querySelector('.hm-busca');
+  const pinta = () => {
+    const q = semAc(busca.value.trim()).split(/[^a-z0-9]+/).filter(Boolean);
+    const dec = new Set((P.decor || []).map(d => d.i));
+    lista.innerHTML = itens.filter(n => q.every(p => semAc(n.n).includes(p))).map(n => `<div class="ac-res"><button class="ac-abrir" data-i="${esc(n.i)}">🎼 ${esc(n.n.replace(/\.midi?$/i, ''))}<small>${esc(n.f)}${dec.has(n.i) ? ' · 🧠 decorando' : ''}</small></button></div>`).join('') || '<p class="note">Nenhum hino com esse nome.</p>';
+    lista.querySelectorAll('[data-i]').forEach(b => b.onclick = () => abrirHinoMidi(a, el, itens.find(x => x.i === b.dataset.i)));
+  };
+  busca.oninput = pinta; pinta();
+}
+async function abrirHinoMidi(a, el, n, op) {
+  op = op || {};
+  const titulo = n.n.replace(/\.midi?$/i, '');
+  el.innerHTML = `<button class="b b2 mini" data-lista>‹ Hinos</button><h3>🎼 ${esc(titulo)}</h3><div class="est-status">Carregando o MIDI…</div>`;
+  el.querySelector('[data-lista]').onclick = () => desenharMidi(a, el);
+  let mi;
+  try { mi = lerMidi(await baixarMidi(n)); }
+  catch (e) {
+    const login = e && e.message === 'login';
+    el.querySelector('.est-status').innerHTML = login ? 'Para baixar o hino, entre com o Google. <button class="b mini" data-g>Entrar com Google</button>' : 'Não consegui abrir esse MIDI (' + esc(e.message || e) + ').';
+    const bg = el.querySelector('[data-g]'); if (bg) bg.onclick = () => window.nuvem.entrar();
+    return;
+  }
+  let mel = melodiaDoMidi(mi);
+  const dec = (P.decor || []).find(d => d.i === n.i);
+  const opcTrechos = () => { const t = []; for (let c = 1; c <= mel.compassos; c += 8) t.push(`<option value="${c}-${Math.min(mel.compassos, c + 7)}">Compassos ${c}–${Math.min(mel.compassos, c + 7)}</option>`); return t.join('') + `<option value="1-0">Inteiro (${mel.compassos} compassos)</option>`; };
+  el.innerHTML = `<button class="b b2 mini" data-lista>‹ Hinos</button><h3>🎼 ${esc(titulo)}</h3>
+    <p class="note">${mel.compassos} compassos · ${mi.num}/${mi.den} · ♩=${mel.bpm} no arquivo. Comece por um trecho de 8 compassos; ouça o modelo antes de gravar.</p>
+    <div class="row"><label>Trecho<select class="hm-trecho">${opcTrechos()}</select></label>
+      <label>Voz (faixa do MIDI)<select class="hm-faixa">${mel.faixas.map(f => `<option value="${f.i}"${f.i === mel.faixa ? ' selected' : ''}>${esc(f.nome)} (${f.n} notas)</option>`).join('')}</select></label></div>
+    <label class="chk"><input type="checkbox" class="hm-surpresa"> 🎲 Tom surpresa (vem em outro tom, como quando o dirigente muda)</label>
+    <label class="chk"><input type="checkbox" class="hm-cor"${op.cor ? ' checked' : ''}> 🙈 Tocar de cor (esconde a partitura)</label>
+    <label class="chk"><input type="checkbox" class="hm-decor"${dec ? ' checked' : ''}> 🧠 Decorar este hino (o app agenda revisões: 1, 2, 4, 8… dias)</label>
+    ${dec ? `<p class="note">Próxima revisão de cor: ${dec.prox <= hojeN ? '<b>hoje</b>' : 'em ' + (dec.prox - hojeN) + ' dia(s)'}. Toque de cor e grave: acima de 80 o intervalo dobra.</p>` : ''}
+    <button class="b" data-estudar style="width:100%;margin-top:8px">▶ Estudar este trecho</button>
+    <p class="note">A melodia sai do MIDI do jeito que ele foi escrito: se a voz escolhida não for a melodia, troque a faixa acima.</p>`;
+  el.querySelector('[data-lista]').onclick = () => desenharMidi(a, el);
+  el.querySelector('.hm-faixa').onchange = e => { mel = melodiaDoMidi(mi, +e.target.value); el.querySelector('.hm-trecho').innerHTML = opcTrechos(); };
+  el.querySelector('.hm-decor').onchange = e => {
+    P.decor = (P.decor || []).filter(d => d.i !== n.i);
+    if (e.target.checked) P.decor.push({ i: n.i, n: titulo, prox: hojeN, int: 1 });
+    salvar(); desenharCabecalho(); toastE(e.target.checked ? '🧠 Decorando: revise hoje de cor.' : 'Saiu da lista de decorar.');
+  };
+  el.querySelector('[data-estudar]').onclick = () => {
+    const [de, ate] = el.querySelector('.hm-trecho').value.split('-').map(Number);
+    const surpresa = el.querySelector('.hm-surpresa').checked, cor = el.querySelector('.hm-cor').checked;
+    const desloc = surpresa ? [-2, -1, 1, 2][Math.floor(Math.random() * 4)] : 0;
+    let ex;
+    try { ex = exercicioDoHino(mel, titulo, de, ate || 0, desloc); } catch (err) { toastE('Esse trecho não tem notas na voz escolhida.'); return; }
+    ex._treino = true; ex._esconder = cor;
+    ex._rotulo = `🎼 ${titulo} · ${ate ? `comp. ${de}–${ate}` : 'inteiro'}${desloc ? ` · 🎲 ${nomeTom(ex.fifthsW)}` : ''}${cor ? ' · de cor' : ''} (não mexe nos níveis)`;
+    ex._voltar = () => abrirHinoMidi(a, el, n, { cor });
+    ex._aoCorrigir = (nota, box) => {
+      if (!cor || !(P.decor || []).some(d => d.i === n.i)) return;
+      const int = revisarDecor(n.i, nota);
+      box.insertAdjacentHTML('beforeend', `<p class="subiu ${nota > 80 ? '' : 'nao'}">🧠 ${nota > 80 ? `De cor e acima de 80: próxima revisão em ${int} dia(s).` : 'Ainda não está de cor: revise de novo amanhã.'}</p>`);
+      desenharCabecalho();
+    };
+    desenharArea('hmidi', ex);
+  };
 }
 
 // ---------- Interface ----------
@@ -2480,7 +2817,7 @@ const exAtual = {};
 function gerarEx(a) { return a.gerar(P.nivel[a.id], hojeN); }
 // Plano do dia (45 ou 60 min): calculado ao montar a aba e ao trocar o tempo, para não mudar no meio do estudo
 let PD = null;
-const planoHoje = () => PD || (PD = planoDoDia(P, hojeN, P.tempoDia === 45 ? 45 : 60));
+const planoHoje = () => PD || (PD = planoDoDia(P, hojeN, P.tempoDia === 45 ? 45 : P.tempoDia === 15 ? 15 : 60));
 const minDe = a => planoHoje().min[a.id] || a.min;
 const foraHoje = id => planoHoje().fora.includes(id);
 function desenharCabecalho() {
@@ -2493,7 +2830,14 @@ function desenharCabecalho() {
     <div class="ciclo-dia">📅 Hoje: <b>${esc(pd.ciclo.nome)}</b> <small>(carga ${esc(pd.ciclo.carga)})</small>
       <label>culto principal <select data-culto>${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((d, i) => `<option value="${i}"${(P.diaCulto == null ? 0 : P.diaCulto) === i ? ' selected' : ''}>${d}</option>`).join('')}</select></label></div>
     ${pd.ciclo === CICLO[0] ? `<p class="foco-txt">⛪ <b>Dia de culto:</b> só aquecer 10–15 min (respiração, bocal, notas longas e o hino). Guarde o lábio para o culto. ${P.cultoTreinoNormal === hoje ? '' : '<button class="b b2 mini" data-normal>Hoje não tem culto: treino normal</button>'}</p>` : ''}
-    <div class="tempo-dia">Hoje tenho <button class="b mini ${pd.total === 45 ? '' : 'b2'}" data-td="45">45 min</button><button class="b mini ${pd.total === 60 ? '' : 'b2'}" data-td="60">60 min</button></div>
+    <div class="labio-chk">💋 Como está o lábio hoje? ${[['ok', '🙂 Normal'], ['cansado', '😐 Cansado'], ['dolorido', '😣 Inchado / dolorido']].map(([v, t]) => `<button class="b mini ${pd.labio === v ? '' : 'b2'}" data-lab="${v}">${t}</button>`).join('')}</div>
+    ${pd.labio === 'cansado' ? `<p class="foco-txt">😐 <b>Lábio cansado:</b> ${pd.corrido ? "" : "plano de 45 min, "}menos flexibilidade e técnica, <b>sem agudo hoje</b> (fique até o sol5). Toque suave e descanse mais.</p>` : ""}
+    ${pd.labio === 'dolorido' ? '<p class="foco-txt">😣 <b>Lábio inchado ou dolorido:</b> hoje só o essencial, bem suave (pp), sem agudo. Lábio dolorido no dia seguinte costuma ser <b>pressão demais</b> do bocal: use só a pressão para o som sair. Se doer de novo amanhã, folga.</p>' : ''}
+    <div class="tempo-dia">Hoje tenho <button class="b mini ${pd.corrido && pd.labio !== 'dolorido' ? '' : 'b2'}" data-td="15">15 min</button><button class="b mini ${!pd.corrido && pd.total === 45 ? '' : 'b2'}" data-td="45">45 min</button><button class="b mini ${!pd.corrido && pd.total === 60 ? '' : 'b2'}" data-td="60">60 min</button></div>
+    ${pd.corrido && pd.labio !== 'dolorido' ? '<p class="foco-txt">⏱️ <b>Dia corrido:</b> aquecimento, notas longas e o hino. Conta como dia estudado: o que vale é não parar.</p>' : ''}
+    ${linhaMusica(pd)}${linhaDecor()}
+    <div class="labio-uso">💋 Lábio hoje: <b>${Math.round(((P.labio_s || {})[hoje] || 0) / 60)} min</b> tocando · descanse o mesmo tempo que toca${(P.desaq || {})[hoje] ? ' · ✅ desaquecido' : ''} <button class="b b2 mini" data-desaq>⛪ Voltei do culto / ensaio</button></div>
+    <div id="desaqBox"></div>
     ${pd.foco.length ? `<p class="foco-txt">📌 Foco de hoje: <b>${pd.foco.map(id => esc(nomeA(id))).join('</b> e <b>')}</b> (mais tempo onde a nota está mais baixa).</p>` : ''}
     <div class="barra"><i style="width:${Math.round(feitos / total * 100)}%"></i></div><small>${feitos} de ${total} partes · ${minFeitos} de ${pd.total} min. Pode parar quando precisar: o que fez fica salvo e volta daqui.</small>
     <div class="niveis">${AREAS.filter(a => a.gerar || a.tipo === 'ouvido').map(a => `<span>${a.icone} ${esc(a.nome.split(' (')[0].split(':')[0])} <b>${P.nivel[a.id]}</b></span>`).join('')}</div>`;
@@ -2503,9 +2847,14 @@ function desenharCabecalho() {
   if (bn) bn.onclick = () => { P.cultoTreinoNormal = hoje; salvar(); PD = null; parar(); montar(); };
   desenharEtapa();
   $('estHoje').querySelectorAll('[data-td]').forEach(b => b.onclick = () => {
-    const v = +b.dataset.td; if (v === pd.total) return;
+    const v = +b.dataset.td; if (v === (P.tempoDia || 60)) return;
     P.tempoDia = v; salvar(); PD = null; parar(); montar();
   });
+  $('estHoje').querySelectorAll('[data-lab]').forEach(b => b.onclick = () => {
+    P.labioEstado = { dia: hojeN, e: b.dataset.lab }; salvar(); PD = null; parar(); montar();
+  });
+  const dq = $('estHoje').querySelector('[data-desaq]'); if (dq) dq.onclick = desaquecer;
+  $('estHoje').querySelectorAll('[data-revisar]').forEach(b => b.onclick = () => { hmPendente = b.dataset.revisar; const d = $('est_hmidi'); if (!d) return; d.open = true; desenharArea('hmidi'); d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   desenharDesafios();
 }
 // ---------- Etapa da metodologia (8 etapas, critérios para avançar e material de cada etapa) ----------
@@ -2565,6 +2914,7 @@ function irAquecimento() {
 window.estudoAquecido = aquecido;
 window.irAquecimento = irAquecimento;
 function resumoHTML(a) {
+  if (a.extra) return `<span class="ck">${a.icone}</span><span class="nm">${esc(a.nome)}</span><span class="mt">extra · hinos da igreja</span>`;
   const feito = (P.feito[hoje] || []).includes(a.id);
   if (a.id !== 'aquec' && !feito && !aquecido()) return `<span class="ck">🔒</span><span class="nm">${a.icone} ${esc(a.nome)}</span><span class="mt">depois do aquecimento</span>`;
   const niv = a.tipo === 'timer' || a.tipo === 'hino' ? '' : ' · nív. ' + P.nivel[a.id];
@@ -2578,7 +2928,7 @@ function montar() {
   planoHoje();
   [...AREAS.filter(a => !foraHoje(a.id)), ...AREAS.filter(a => foraHoje(a.id))].forEach(a => {
     const d = document.createElement('details'); d.className = 'card est-area' + (foraHoje(a.id) ? ' fora' : ''); d.id = 'est_' + a.id;
-    if (!abriu && !foraHoje(a.id) && !(P.feito[hoje] || []).includes(a.id)) { d.open = true; abriu = true; }
+    if (!abriu && !a.extra && !foraHoje(a.id) && !(P.feito[hoje] || []).includes(a.id)) { d.open = true; abriu = true; }
     d.innerHTML = `<summary>${resumoHTML(a)}</summary><div class="est-corpo"></div>`;
     d.addEventListener('toggle', () => { if (d.open && !d.dataset.ok) desenharArea(a.id); });
     box.appendChild(d);
@@ -2604,11 +2954,12 @@ function desenharArea(id, exTreino) {
     el.querySelector('[data-ir]').onclick = irAquecimento;
     return;
   }
+  if (a.tipo === 'midi' && !exTreino) return desenharMidi(a, el);
   if (a.tipo === 'timer') return desenharTimer(a, el);
   if (a.tipo === 'hino') return desenharHino(a, el);
   if (a.tipo === 'ouvido') return desenharOuvido(a, el);
   const ex = exTreino || gerarEx(a); exAtual[id] = ex;
-  el.innerHTML = `${exTreino ? '<div class="treino-bar"><span>🎯 Treino do trecho (não conta nota)</span><button class="b b2 mini" data-volta>↩ Exercício completo</button></div>' : `<p class="ref">${esc(a.ref)}</p>${nivelHTML(a)}`}<h3>${esc(ex.titulo)}</h3><p class="note">${esc(a.dica)}</p>
+  el.innerHTML = `${exTreino ? `<div class="treino-bar"><span>${esc(exTreino._rotulo || '🎯 Treino do trecho (não conta nota)')}</span><button class="b b2 mini" data-volta>${exTreino._rotulo ? '↩ Voltar' : '↩ Exercício completo'}</button></div>` : `<p class="ref">${esc(a.ref)}</p>${nivelHTML(a)}`}<h3>${esc(ex.titulo)}</h3><p class="note">${esc(a.dica)}</p>
     <div class="score est-score" id="sc_${id}"></div>
     <div class="ao-vivo" hidden><div class="av-nota">—</div><div class="av-meio"><div class="av-barra"><i></i><b></b></div><div class="av-txt">Afinação ao vivo</div></div></div>
     <div class="legenda" hidden><span class="lg ok">certa</span><span class="lg am">desafinada / fora do tempo</span><span class="lg er">errada / faltou</span></div>
@@ -2630,7 +2981,8 @@ function desenharArea(id, exTreino) {
   if (id === 'aquec') prepararAquecimento(a, el);
   ABCJS.renderAbc('sc_' + id, toABC(writtenView(exercicioModelo(ex), 'Bb', 0, 0), ex.titulo, 'Trompete em Si♭'), { responsive: 'resize', paddingleft: 0, paddingright: 0, paddingtop: 0, add_classes: true });
   ligarNivel(el, a);
-  const vb = el.querySelector('[data-volta]'); if (vb) vb.onclick = () => desenharArea(id);
+  const vb = el.querySelector('[data-volta]'); if (vb) vb.onclick = () => (ex._voltar ? ex._voltar() : desenharArea(id));
+  if (ex._esconder) { host.classList.add('hm-oculta'); host.insertAdjacentHTML('beforebegin', '<button class="b b2 mini" data-ver style="margin:4px 0">👁 Mostrar a partitura</button>'); const bv = el.querySelector('[data-ver]'); bv.onclick = () => { host.classList.toggle('hm-oculta'); bv.textContent = host.classList.contains('hm-oculta') ? '👁 Mostrar a partitura' : '🙈 Esconder (de cor)'; }; }
   const q = s => el.querySelector(s), status = s => q('.est-status').textContent = s;
   const host = $('sc_' + id), mapa = mapaPartitura(host, ex);
   const pt = { host, mapa, legenda: q('.legenda') };
@@ -2641,14 +2993,16 @@ function desenharArea(id, exTreino) {
   el.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
     const o = op(), acao = b.dataset.a;
     if (acao === 'parar') { if (gravando) return finalizar(); parar(); status(''); return; }
+    if (acao === 'junto' && !podeTocar()) return;
     if (acao === 'ouvir' || acao === 'junto') {
       limpar(); novoCtx('playback'); b.classList.add('ativo'); manterTela(true);
       const ag = agendar(ex, o.bpm, { contagem: true, clique: acao === 'junto' && o.clique, modelo: true, volModelo: acao === 'junto' ? 0.09 : 0.16, bordao: o.bordao });
       cursor(host, mapa, ag.ini, o.bpm);
       status(acao === 'junto' ? 'Toque junto com o modelo…' : 'Ouvindo o modelo…');
-      timers.push(setTimeout(() => { parar(); status(''); if (id === 'aquec' && acao === 'junto') concluirAquecimento(); }, (ag.fim - ctx.currentTime + 0.6) * 1000));
+      timers.push(setTimeout(() => { parar(); status(''); if (acao === 'junto') registrarLabio(ag.fim - ag.ini); if (id === 'aquec' && acao === 'junto') concluirAquecimento(); }, (ag.fim - ctx.currentTime + 0.6) * 1000));
       return;
     }
+    if (!podeTocar()) return;
     // gravar e corrigir (com cursor e afinação ao vivo)
     try {
       limpar();
@@ -2657,8 +3011,10 @@ function desenharArea(id, exTreino) {
       exAtual[id + '_ag'] = ag;
       const av = q('.ao-vivo'); av.hidden = false;
       let estado = 'cur', ult = 0;
+      const curva = exAtual[id + '_curva'] = [];
       g.onPitch = (midi, t) => {
         const el2 = t - ag.ini, n = ag.notas.find(x => el2 >= x.t && el2 < x.t + x.d);
+        if (midi != null && n && Math.abs(midi - n.m) < 0.6) curva.push({ t: el2, c: (midi - n.m) * 100 });
         const r = aoVivo(av, midi, n, ex.fifthsW);
         if (r) { estado = r; ult = t; } else if (t - ult > 0.3) estado = 'cur';
       };
@@ -2677,6 +3033,28 @@ function desenharArea(id, exTreino) {
     const tocadas = await analisar(g.data, g.sr);
     status(`${tocadas.length} notas ouvidas.`);
     mostrarCorrecao(q('.est-res'), avaliar(esp, tocadas, ag.beat, false, surdinaOn()), ex, id, pt);
+    graficoAfinacao(q('.est-res'), exAtual[id + '_curva'] || [], ag);
+    registrarLabio(ag.fim - ag.ini, cantar);
+  }
+  // B8: cantar o trecho durante o descanso (não gasta lábio). Com fone, canta junto com o modelo; sem fone, só com o clique.
+  async function cantar() {
+    try {
+      const o = op(); limpar();
+      const g = await iniciarGravacao();
+      const ag = agendar(ex, o.bpm, { contagem: true, clique: o.clique, modelo: o.fone, volModelo: 0.08 });
+      cursor(host, mapa, ag.ini, o.bpm);
+      status('🎤 Contagem de 4… cante o trecho (com "lá" ou o nome das notas).');
+      timers.push(setTimeout(async () => {
+        const g2 = await encerrarGravacao(); parar(); if (!g2) return;
+        const base = g2.t0 != null ? g2.t0 : ag.ini - 0.5;
+        const esp = ag.notas.map(n => ({ m: n.m, t: ag.ini - base + n.t, d: n.d }));
+        let toc = await analisar(g2.data, g2.sr);
+        // a voz canta em outra oitava: encaixa na oitava do exercício
+        if (toc.length) { const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1]; const k = Math.round((med(esp.map(e => e.m)) - med(toc.map(t => t.m))) / 12) * 12; toc = toc.map(t => ({ ...t, m: t.m + k })); }
+        const r = avaliar(esp, toc, ag.beat, false);
+        status(`🎤 Canto: notas certas ${Math.round(r.pNotas * 100)}% · afinação ${Math.round(r.pAfin * 100)}%. ${r.pNotas >= 0.8 ? 'Ótimo: o ouvido já sabe o trecho.' : 'Cante de novo devagar: o que o ouvido não sabe, o lábio erra.'}`);
+      }, (ag.fim - ctx.currentTime + 1.2) * 1000));
+    } catch (e) { parar(); status('Não consegui usar o microfone para o canto.'); }
   }
   q('.arq').onchange = async e => {
     const f = e.target.files[0]; if (!f) return; e.target.value = '';
@@ -2786,7 +3164,7 @@ function desenharHino(a, el) {
   pinta();
 }
 function abrirProxima(id) {
-  const pend = a => !foraHoje(a.id) && !(P.feito[hoje] || []).includes(a.id);
+  const pend = a => !a.extra && !foraHoje(a.id) && !(P.feito[hoje] || []).includes(a.id);
   const i = AREAS.findIndex(a => a.id === id), prox = AREAS.slice(i + 1).find(pend) || AREAS.slice(0, i).find(pend);
   if (prox) { const d = $('est_' + prox.id); $('est_' + id).open = false; d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => toastE('Descanse o lábio ~1 min antes da próxima parte (descanse tanto quanto toca).'), 2800); }
   else toastE('Plano de hoje completo! 🎺 Se ainda tiver tempo, os extras estão no fim da lista.');
@@ -2922,9 +3300,100 @@ function refNota(wEscrito) {
   o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 3.1); nos.push(o);
 }
 
+// ---------- Gráfico da afinação durante a gravação (cents ao longo do tempo) ----------
+function graficoAfinacao(el, curva, ag) {
+  if (!el || curva.length < 12) return;
+  const W = 640, H = 150, T = Math.max(1, ag.fim - ag.ini), X = t => 34 + t / T * (W - 40), Y = c => H / 2 - Math.max(-50, Math.min(50, c)) / 50 * (H / 2 - 10);
+  const no = curva.filter(p => Math.abs(p.c) <= 10).length, alto = curva.filter(p => p.c > 10).length, baixo = curva.length - no - alto;
+  const pc = v => Math.round(v / curva.length * 100) + '%';
+  let pts = '', ant = null;
+  curva.forEach(p => { pts += (ant != null && p.t - ant < 0.25 ? 'L' : 'M') + X(p.t).toFixed(1) + ' ' + Y(p.c).toFixed(1); ant = p.t; });
+  const divs = ag.notas.map(n => `<line x1="${X(n.t)}" x2="${X(n.t)}" y1="6" y2="${H - 6}" class="ga-div"/>`).join('');
+  el.insertAdjacentHTML('beforeend', `<div class="ga"><div class="ga-tit">📈 Afinação durante a gravação <small>no centro (±10¢) <b>${pc(no)}</b> · alto ${pc(alto)} · baixo ${pc(baixo)}</small></div>
+    <svg viewBox="0 0 ${W} ${H}" class="ga-svg"><rect x="34" y="${Y(10)}" width="${W - 40}" height="${Y(-10) - Y(10)}" class="ga-faixa"/>${divs}
+    <line x1="34" x2="${W - 6}" y1="${Y(0)}" y2="${Y(0)}" class="ga-zero"/><text x="2" y="${Y(40) + 4}">+40</text><text x="12" y="${Y(0) + 4}">0</text><text x="2" y="${Y(-40) + 4}">−40</text>
+    <path d="${pts}" class="ga-linha"/></svg>
+    <p class="note" style="margin:2px 0 0">A faixa verde é o centro da nota. Linha que cai no fim da nota = faltou ar; que sobe no ataque = pressão ou "beliscar" a nota.</p></div>`);
+}
+
+// ---------- Drone (nota de fundo contínua para afinar tocando junto) ----------
+let dr = null;
+function droneLigar() {
+  droneDesligar();
+  const w = +$('drNota').value, a4 = +$('afA4').value || 440, quinta = $('drQuinta').checked;
+  const c = new (window.AudioContext || window.webkitAudioContext)(); c.resume();
+  const g = c.createGain(); g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(+$('drVol').value, c.currentTime + 0.6); g.connect(c.destination);
+  const m = w - 2 - 12;   // som real, uma oitava abaixo da nota escrita
+  [[m, 1], [m + 12, 0.35], ...(quinta ? [[m + 7, 0.4]] : [])].forEach(([mm, v]) => {
+    const o = c.createOscillator(), gg = c.createGain(); o.type = 'triangle'; o.frequency.value = a4 * Math.pow(2, (mm - 69) / 12);
+    gg.gain.value = v * 0.5; o.connect(gg).connect(g); o.start();
+  });
+  dr = { c, g }; $('drBtn').textContent = '■ Desligar drone'; $('drBtn').classList.add('ativo');
+}
+function droneDesligar() {
+  if (!dr) return; const d = dr; dr = null;
+  try { d.g.gain.linearRampToValueAtTime(0, d.c.currentTime + 0.3); setTimeout(() => d.c.close(), 400); } catch (e) {}
+  $('drBtn').textContent = '🎵 Ligar drone'; $('drBtn').classList.remove('ativo');
+}
+
+// ---------- Som do dia: 30 s gravados por dia para comparar com semanas atrás ----------
+function somDB() {
+  return new Promise((ok, err) => { const r = indexedDB.open('tp_som', 1); r.onupgradeneeded = () => r.result.createObjectStore('grav'); r.onsuccess = () => ok(r.result); r.onerror = () => err(r.error); });
+}
+async function somTx(modo, fn) { const d = await somDB(); return new Promise((ok, err) => { const t = d.transaction('grav', modo), q = fn(t.objectStore('grav')); t.oncomplete = () => ok(q && q.result); t.onerror = () => err(t.error); }); }
+function para16k(data, sr) {
+  const f = sr / 16000, n = Math.floor(data.length / f), out = new Int16Array(n);
+  for (let i = 0; i < n; i++) { const v = data[Math.floor(i * f)]; out[i] = Math.max(-32767, Math.min(32767, v * 32767)); }
+  return out;
+}
+async function desenharSom() {
+  const box = $('estSom'); if (!box) return;
+  const chaves = (await somTx('readonly', st => st.getAllKeys()).catch(() => [])) || [];
+  const dias = chaves.map(Number).sort((a, b) => b - a);
+  const perto = alvo => dias.find(d => d <= hojeN - alvo + 3 && d >= hojeN - alvo - 10);
+  const lista = [['Hoje', dias.includes(hojeN) ? hojeN : null], ['Há 1 semana', perto(7)], ['Há 1 mês', perto(30)], ['Há 3 meses', perto(90)]];
+  const nomeDia = d => new Date(d * 86400000 + 43200000).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
+  const corpo = box.querySelector('.est-corpo');
+  corpo.innerHTML = `<p class="note">Grave 30 s por dia sempre igual: <b>Sol do meio por 8 tempos, Dó do meio por 8 tempos</b> e o começo do hino do dia. Depois de algumas semanas, compare: o ouvido percebe a evolução do som que o dia a dia esconde.</p>
+    <div class="btns"><button class="b rec-est" data-som="gravar">● Gravar o som de hoje (30 s)</button><button class="b b2" data-som="parar">■ Parar</button></div><div class="est-status" data-som-st></div>
+    <div class="som-lista">${lista.map(([t, d]) => `<div class="ac-res"><span class="som-t"><b>${t}</b><small>${d != null ? nomeDia(d) : 'sem gravação'}</small></span>${d != null ? `<button class="b b2 mini" data-ouvir="${d}">▶ Ouvir</button>` : ''}</div>`).join('')}</div>
+    <p class="note">${dias.length} dia${dias.length === 1 ? '' : 's'} gravado${dias.length === 1 ? '' : 's'}. Ficam só neste aparelho.</p>`;
+  const st = corpo.querySelector('[data-som-st]');
+  corpo.querySelector('[data-som=parar]').onclick = () => { if (somFim) somFim(); else parar(); };
+  corpo.querySelector('[data-som=gravar]').onclick = async e => {
+    if (!podeTocar()) return;
+    try {
+      parar(); const b = e.currentTarget, g = await iniciarGravacao(); b.classList.add('ativo');
+      let s = 30; st.textContent = `Gravando… ${s} s`;
+      const iv = setInterval(() => { s--; st.textContent = `Gravando… ${s} s`; if (s <= 0) somFim(); }, 1000);
+      somFim = async () => {
+        clearInterval(iv); somFim = null; const g2 = await encerrarGravacao(); parar(); if (!g2) return;
+        const pcm = para16k(g2.data, g2.sr);
+        await somTx('readwrite', st2 => st2.put({ pcm, sr: 16000 }, hojeN));
+        // guarda: últimos 15 dias + 1 por mês
+        const ks = ((await somTx('readonly', st2 => st2.getAllKeys())) || []).map(Number).sort((a, b) => b - a);
+        const mes = d => { const x = new Date(d * 86400000); return x.getFullYear() * 12 + x.getMonth(); }, vistos = new Set();
+        const apagar = ks.filter(d => { if (d > hojeN - 15) return false; const m = mes(d); if (vistos.has(m)) return true; vistos.add(m); return false; });
+        if (apagar.length) await somTx('readwrite', st2 => { apagar.forEach(k => st2.delete(k)); });
+        registrarLabio(30); st.textContent = 'Som de hoje guardado.'; desenharSom();
+      };
+    } catch (err) { parar(); st.textContent = 'Não consegui usar o microfone.'; }
+  };
+  corpo.querySelectorAll('[data-ouvir]').forEach(b => b.onclick = async () => {
+    const r = await somTx('readonly', st2 => st2.get(+b.dataset.ouvir)); if (!r) return;
+    novoCtx('playback'); const buf = ctx.createBuffer(1, r.pcm.length, r.sr), ch = buf.getChannelData(0);
+    for (let i = 0; i < r.pcm.length; i++) ch[i] = r.pcm[i] / 32767;
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start(); nos.push(src);
+  });
+}
+let somFim = null;
+window.estudoTeste = { graficoAfinacao, registrarLabio };   // para testes
+
 // ---------- Início ----------
 window.addEventListener('DOMContentLoaded', () => {
   montar();
+  if ($('drBtn')) { $('drBtn').onclick = () => dr ? droneDesligar() : droneLigar(); ['drNota', 'drQuinta', 'drVol'].forEach(k => $(k).onchange = () => { if (dr) droneLigar(); }); }
+  const somD = $('estSom'); if (somD) somD.addEventListener('toggle', () => { if (somD.open) desenharSom(); });
   $('afBtn').onclick = afinadorLigar;
   $('afRefC').onclick = () => refNota(72);
   $('afRefG').onclick = () => refNota(67);
@@ -2932,7 +3401,7 @@ window.addEventListener('DOMContentLoaded', () => {
   try { const a = localStorage.getItem('tp_a4'); if (a) $('afA4').value = a; } catch (e) {}
   mostrarAf(null);
   $('estZerar').onclick = () => { if (confirm('Zerar todo o progresso dos estudos (níveis e histórico)?')) { P = progressoPadrao(); PD = null; salvar(); montar(); } };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { parar(); afinadorDesligar(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { parar(); afinadorDesligar(); droneDesligar(); } });
   window.estudoSaiu = () => { parar(); afinadorDesligar(); };
 });
 })();
@@ -3160,7 +3629,7 @@ function tituloCulto() {
   if (!L.culto) return;
   const f = L.fontes[L.pag - 1]; if (!f || !f.item) return;
   const prox = L.fontes.slice(L.pag).find(x => x.item && x.item !== f.item);
-  $('lTitulo').textContent = f.item.titulo + (prox ? `  ·  depois: ${prox.item.titulo}` : '');
+  $('lTitulo').textContent = f.item.titulo + (f.item.roteiro ? `  [${f.item.roteiro}]` : '') + (prox ? `  ·  depois: ${prox.item.titulo}` : '');
 }
 function irPara(n, inst) {
   n = Math.max(1, Math.min(totalPag(), n)); L.pag = n;
@@ -3908,7 +4377,7 @@ function ctFiltros() {
   AC.meta.forEach(m => cont[grupoDe(m)]++);
   // + o que está só na nuvem (ainda não baixado)
   const local = nvJaLocal(), G2 = { p: 'partitura', c: 'colet', e: 'estudo' };
-  NV.itens.forEach(n => { if (!local.has(n.i)) { cont.todos++; cont[G2[n.g] || 'partitura']++; } });
+  NV.itens.forEach(n => { if (!local.has(n.i) && n.g !== 'm') { cont.todos++; cont[G2[n.g] || 'partitura']++; } });
   box.innerHTML = Object.keys(GRUPOS).map(g => `<button class="b mini ${CT.grupo === g ? '' : 'b2'}" data-g="${g}">${GRUPOS[g]} <small>${cont[g]}</small></button>`).join('');
   box.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { CT.grupo = b.dataset.g; ctFiltros(); ctBuscar(); });
 }
@@ -4034,6 +4503,7 @@ function ctDesenharLista() {
   const it = CT.lista.itens;
   box.innerHTML = it.length ? it.map((x, i) => `<div class="rp-item" data-i="${i}"><span class="rp-n">${i + 1}</span>
       <button class="rp-tit" data-a="tocar">${x.tipo === 'pdf' ? '📄' : '🎸'} ${esc(x.titulo)}<small>${x.tipo === 'pdf' ? (x.de ? `pág. ${x.de}${x.ate > x.de ? '–' + x.ate : ''}` : `${x.paginas} pág.`) : 'cifra'}</small></button>
+      <select class="rp-rot" data-rot title="Roteiro: o que o trompete faz neste hino">${ROTEIROS.map(r => `<option${(x.roteiro || '') === r ? ' selected' : ''} value="${esc(r)}">${r ? esc(r) : '📝 roteiro…'}</option>`).join('')}</select>
       <button class="b b2 mini" data-a="up" ${i ? '' : 'disabled'}>↑</button><button class="b b2 mini" data-a="down" ${i < it.length - 1 ? '' : 'disabled'}>↓</button><button class="b b2 mini" data-a="del">✕</button></div>`).join('')
     : '<p class="note">Busque os hinos acima e toque em "+ Lista" na ordem do culto. No culto, é só "▶ Tocar a lista" e tocar na borda da tela para virar a página.</p>';
   box.querySelectorAll('.rp-item').forEach(row => row.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
@@ -4044,8 +4514,11 @@ function ctDesenharLista() {
     if (a === 'del') it.splice(i, 1);
     await ctSalvar(); ctDesenharLista();
   }));
+  box.querySelectorAll('.rp-item').forEach(row => { const s = row.querySelector('[data-rot]'); if (s) s.onchange = async () => { it[+row.dataset.i].roteiro = s.value; await ctSalvar(); }; });
   $('ctTocar').disabled = !it.length; $('ctSalvarRp').disabled = !it.length;
 }
+// Roteiro do trompete em cada hino (aparece no topo ao tocar): melodia na 1ª estrofe segura a congregação
+const ROTEIROS = ['', 'Melodia em tudo', 'Melodia na 1ª · contracanto nas últimas', 'Contracanto (melodia é do coro)', 'Só introdução e final', 'Não toco (só ouvir)'];
 // Abre a lista inteira no modo culto, começando no item i
 async function ctTocar(i) {
   const r = CT.lista; if (!r.itens.length) return;
@@ -4209,7 +4682,7 @@ function nvMelhor(e, cifra) {
   if (!NV.itens.length) return null;
   const local = nvJaLocal(), frase = e.nome ? soLetras(e.nome) : null; let b = null, bn = 0;
   for (const n of NV.itens) {
-    if (n.g === 'e' || local.has(n.i) || nvEhCifra(n) !== cifra) continue;
+    if (n.g === 'e' || n.g === 'm' || local.has(n.i) || nvEhCifra(n) !== cifra) continue;
     const tit = n.n.replace(/\.[^.]+$/, ''), pasta = (n.c || '').split('/').pop();
     // pelo nome: o nome do louvor tem de aparecer inteiro, na ordem (evita "O grande amor do meu Senhor" para "Grande é o Senhor")
     if (frase && frase.trim() && !soLetras(tit).includes(frase) && !soLetras(pasta).includes(frase) && !e.num) continue;
@@ -4344,7 +4817,7 @@ function nvAchar(q, grupo, lim) {
   if (!NV.itens.length || (!q && grupo === 'todos')) return [];
   const local = nvJaLocal(), palavras = q ? q.split(/[^a-z0-9]+/).filter(Boolean) : [], num = /^\d+$/.test(q);
   const reNum = num ? new RegExp('(^|[^0-9])' + q + '(?![0-9])') : null;
-  const out = NV.itens.filter(n => !local.has(n.i) && (grupo === 'todos' || n.g === NV_GRUPO[grupo]) &&
+  const out = NV.itens.filter(n => !local.has(n.i) && n.g !== 'm' && (grupo === 'todos' || n.g === NV_GRUPO[grupo]) &&
     (num ? reNum.test(normal(n.n)) || reNum.test(normal(n.c || '')) : palavras.every(p => nvTexto(n).includes(p))));
   return out.sort((a, b) => a.n.localeCompare(b.n, 'pt', { numeric: true })).slice(0, lim || 40);
 }
@@ -4400,6 +4873,8 @@ async function nvIniciar() {
   ctNuvemDesenhar(); ctBuscar();
 }
 
+// Para a aba Estudo (hinos em MIDI): índice e download da nuvem
+window.nuvem = { itens: () => NV.itens, baixar: id => nvApi(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, true), token: () => !!nvToken(), entrar: nvEntrar };
 window.rpTestar = { paginarTexto, rpFontes, acSincronizar, grupoDe, lerListaCulto };   // para testes
 
 // ---------- Início ----------
