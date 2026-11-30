@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261130145245';</script>
+<script>window.APP_VERSAO = '20261130152155';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -3403,6 +3403,8 @@ window.addEventListener('DOMContentLoaded', () => {
   $('estZerar').onclick = () => { if (confirm('Zerar todo o progresso dos estudos (níveis e histórico)?')) { P = progressoPadrao(); PD = null; salvar(); montar(); } };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { parar(); afinadorDesligar(); droneDesligar(); } });
   window.estudoSaiu = () => { parar(); afinadorDesligar(); };
+  // a sincronização trouxe o progresso do outro aparelho: recarrega sem perder a aba
+  window.estudoRecarregar = () => { P = carregar(); PD = null; if (!gravando) montar(); };
 });
 })();
 </script>
@@ -3481,7 +3483,9 @@ async function tx(store, modo, fn) {
   return new Promise((ok, err) => { const t = d.transaction(store, modo), s = t.objectStore(store); const r = fn(s); t.oncomplete = () => ok(r && r.result); t.onerror = () => err(t.error); });
 }
 const idbGet = (s, k) => tx(s, 'readonly', st => st.get(k));
-const idbPut = (s, v, k) => tx(s, 'readwrite', st => k === undefined ? st.put(v) : st.put(v, k));
+const idbPutCru = (s, v, k) => tx(s, 'readwrite', st => k === undefined ? st.put(v) : st.put(v, k));
+// repertórios ganham a hora da última mudança (a sincronização fica com o mais novo)
+const idbPut = (s, v, k) => { if (s === 'repert' && v && typeof v === 'object') v.mod = Date.now(); return idbPutCru(s, v, k); };
 const idbDel = (s, k) => tx(s, 'readwrite', st => st.delete(k));
 const idbAll = s => tx(s, 'readonly', st => st.getAll());
 
@@ -3740,7 +3744,7 @@ function tracar(g, t, W, H) {
   g.stroke(); g.restore();
 }
 let salvarTimer = null;
-function salvarAnot(n) { const ch = L.fontes[n - 1].chave, v = L.anot[n] || []; clearTimeout(salvarTimer); salvarTimer = setTimeout(() => idbPut('anot', v, ch).catch(() => {}), 400); }
+function salvarAnot(n) { const ch = L.fontes[n - 1].chave, v = L.anot[n] || []; clearTimeout(salvarTimer); salvarTimer = setTimeout(() => { idbPut('anot', v, ch).catch(() => {}); syncMarcar('anot', ch); }, 400); }
 function ligarTinta(p) {
   const cv = p.el.querySelector('.l-tinta');
   if (cv.dataset.lig) return; cv.dataset.lig = '1';
@@ -4090,7 +4094,7 @@ async function rpGerarPdf() {
 async function rpExcluir() {
   const r = RP.atual; if (!r || !confirm(`Excluir o repertório "${r.nome}"? Os PDFs dele também saem do aparelho.`)) return;
   for (const x of r.itens) if (x.tipo === 'pdf' && x.origem !== 'acervo') await idbDel('livros', x.ref).catch(() => {});
-  await idbDel('repert', r.id); rpFechar();
+  await idbDel('repert', r.id); syncMarcar('apag', r.id); rpFechar();
 }
 // "412" → [412,412]; "412-413" → [412,413]; "todas"/vazio → null; inválido → false
 function intervalo(txt, max) {
@@ -4102,7 +4106,11 @@ function intervalo(txt, max) {
 }
 // bytes do PDF de um item de repertório (enviado direto ou vindo do acervo)
 async function dadosPdf(x) {
-  if (x.origem === 'acervo') { const a = await idbGet('arquivos', x.ref); return a && a.dados; }
+  if (x.origem === 'acervo') {
+    let a = await idbGet('arquivos', x.ref);
+    if (!a && String(x.ref).startsWith('nv')) { const n = NV.itens.find(i => 'nv' + i.i === x.ref); if (n) { try { await nvBaixar(n, $('ctStatus')); a = await idbGet('arquivos', x.ref); } catch (e) {} } }
+    return a && a.dados;
+  }
   const l = await idbGet('livros', x.ref); return l && l.dados;
 }
 
@@ -4764,7 +4772,7 @@ async function ctMontarDaLista() {
 // Login Google com permissão só de leitura; o arquivo baixado entra no acervo do aparelho (coleção "Nuvem - …")
 // e daí em diante abre sem internet. Itens da lista do culto vindos da nuvem ficam guardados para o culto.
 const NV_CLIENTE = '182136820429-kbp1crla8vqbdvl6gkohu3goi1vqmfqi.apps.googleusercontent.com';
-const NV_ESCOPO = 'https://www.googleapis.com/auth/drive.readonly';
+const NV_ESCOPO = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.appdata';
 const NV_INDICE = 'Transpositor - indice da nuvem.json';
 const NV_COL = { p: 'Nuvem - Partituras', c: 'Nuvem - Coletâneas', e: 'Nuvem - Estudos' };
 const NV_GRUPO = { partitura: 'p', colet: 'c', estudo: 'e' };
@@ -4787,7 +4795,7 @@ function nvVoltaLogin() {
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   let est = null; try { est = sessionStorage.getItem('tp_gest'); sessionStorage.removeItem('tp_gest'); } catch (e) {}
   if (p.get('error') || !p.get('access_token') || (est && p.get('state') !== est)) { setTimeout(() => toastB('Não deu para entrar no Google.'), 500); return false; }
-  try { localStorage.setItem('tp_gtok', JSON.stringify({ tok: p.get('access_token'), exp: Date.now() + (+p.get('expires_in') || 3600) * 1000 })); } catch (e) {}
+  try { localStorage.setItem('tp_gtok', JSON.stringify({ tok: p.get('access_token'), exp: Date.now() + (+p.get('expires_in') || 3600) * 1000, esc: p.get('scope') || '' })); } catch (e) {}
   return true;
 }
 function nvSair() { try { localStorage.removeItem('tp_gtok'); } catch (e) {} ctNuvemDesenhar(); }
@@ -4851,10 +4859,11 @@ function ctNuvemDesenhar() {
   const box = $('ctNuvem'); if (!box) return;
   const on = !!nvToken(), n = NV.itens.length;
   box.innerHTML = `☁️ <span>${n ? `Nuvem: <b>${n.toLocaleString('pt-BR')}</b> arquivos do Drive${NV.ts ? ` · índice de ${haQuanto(NV.ts)}` : ''}` : 'Nuvem: entre com o Google para buscar todo o material do Drive'}</span>` +
-    (on ? `<button class="b b2 mini" id="nvAtu" title="Atualizar o índice">🔄</button><button class="b b2 mini" id="nvSair">Sair</button>`
+    (on ? `<button class="b b2 mini" id="nvSync" title="Sincronizar com o outro aparelho">⇅ ${esc(syncTexto())}</button><button class="b b2 mini" id="nvAtu" title="Atualizar o índice">🔄</button><button class="b b2 mini" id="nvSair">Sair</button>`
       : `<button class="b mini" id="nvEntrar">Entrar com Google</button>`);
   if ($('nvEntrar')) $('nvEntrar').onclick = nvEntrar;
   if ($('nvSair')) $('nvSair').onclick = nvSair;
+  if ($('nvSync')) $('nvSync').onclick = () => syncAgora(true);
   if ($('nvAtu')) $('nvAtu').onclick = async () => {
     $('ctStatus').textContent = '☁️ Atualizando o índice da nuvem…';
     try { await nvAtualizarIndice(); toastB('Índice atualizado: ' + NV.itens.length + ' arquivos'); }
@@ -4871,7 +4880,142 @@ async function nvIniciar() {
     catch (e) { if (voltou) toastB('Entrou, mas não achei o índice no Drive (' + e.message + ').'); }
   }
   ctNuvemDesenhar(); ctBuscar();
+  syncAgora(false);
+  // manda as mudanças quando o app vai para o fundo e, de vez em quando, enquanto está aberto
+  document.addEventListener('visibilitychange', () => { if (document.hidden) syncAgora(false); else syncAgora(false); });
+  setInterval(() => { if (syncPendente()) syncAgora(false); }, 60000);
 }
+
+// ---------- Sincronização iPhone ⇄ iPad (pasta escondida do app no Google Drive) ----------
+// Vai junto: progresso do Estudo, Lista de hoje e repertórios, anotações das partituras da nuvem e das cifras, preferências.
+// Fica em cada aparelho: os arquivos baixados (cada um baixa da nuvem), o Som do dia e o login.
+// Junta sem apagar: em cada coisa vale a mudança mais nova; o histórico de estudo e os dias feitos são somados.
+const SYNC_ARQ = 'transpositor-sync.json';
+const SYNC_PREFS = ['tp_surdina', 'tp_a4', 'tp_fone', 'tp_rampa'];
+const syncLer = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } };
+const syncGravar = (k, v) => { try { Storage.prototype.setItem.__orig.call(localStorage, k, JSON.stringify(v)); } catch (e) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e2) {} } };
+function syncMarcar(tipo, chave) { const m = syncLer('tp_sync_mod'); (m[tipo] = m[tipo] || {})[chave] = Date.now(); m._sujo = 1; syncGravar('tp_sync_mod', m); }
+const syncPendente = () => !!syncLer('tp_sync_mod')._sujo;
+// toda gravação do progresso e das preferências marca a hora (sem mexer no código das outras abas)
+(function () {
+  const orig = Storage.prototype.setItem; if (orig.__orig) return;
+  const novo = function (k, v) { orig.call(this, k, v); if (this === localStorage && (k === 'tp_estudo' || SYNC_PREFS.includes(k))) syncMarcar('ls', k); };
+  novo.__orig = orig; Storage.prototype.setItem = novo;
+})();
+function syncTexto() { const t = +localStorage.getItem('tp_sync_ult') || 0; return t ? 'sinc. ' + haQuanto(t).replace('hoje', new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })) : 'sincronizar'; }
+async function syncFetch(url, op) {
+  const tok = nvToken(); if (!tok) throw new Error('login');
+  const r = await fetch(url, { ...(op || {}), headers: { ...((op || {}).headers || {}), Authorization: 'Bearer ' + tok } });
+  if (r.status === 401) throw new Error('login');
+  if (r.status === 403) throw new Error('permissao');
+  if (!r.ok) throw new Error('http ' + r.status);
+  return r;
+}
+// o que este aparelho tem
+async function syncColetar() {
+  const mod = syncLer('tp_sync_mod');
+  const ls = {}; ['tp_estudo', ...SYNC_PREFS].forEach(k => { const v = localStorage.getItem(k); if (v != null) ls[k] = { v, mod: (mod.ls || {})[k] || 0 }; });
+  const repert = {}; (await idbAll('repert').catch(() => [])).forEach(r => { repert[r.id] = r; });
+  const anot = {}, am = mod.anot || {};
+  const chaves = (await tx('anot', 'readonly', st => st.getAllKeys()).catch(() => [])) || [];
+  for (const k of chaves) { if (!/^(nv|cifra:)/.test(String(k))) continue; anot[k] = { d: await idbGet('anot', k), mod: am[k] || 0 }; }
+  return { v: 1, ls, repert, anot, apag: mod.apag || {} };
+}
+// junta o progresso do Estudo campo a campo (nenhum aparelho apaga o avanço do outro):
+// níveis/andamentos de cada área = do aparelho que estudou aquela área por último; histórico, dias feitos,
+// minutos de lábio e critérios marcados = somados; etapa e troféus = o maior; ajustes = do mais novo.
+function syncJuntarEstudo(a, b) {
+  let pa, pb; try { pa = JSON.parse(a.v); pb = JSON.parse(b.v); } catch (e) { return a.mod >= b.mod ? a : b; }
+  const novo = a.mod > b.mod ? pa : a.mod < b.mod ? pb : ((pa.hist || []).length >= (pb.hist || []).length ? pa : pb);
+  const velho = novo === pa ? pb : pa;
+  const r = { ...velho, ...novo };
+  const hs = new Set(), hist = [];
+  [...(pa.hist || []), ...(pb.hist || [])].forEach(h => { const k = JSON.stringify(h); if (!hs.has(k)) { hs.add(k); hist.push(h); } });
+  hist.sort((x, y) => (+x.d || 0) - (+y.d || 0)); if (hist.length > 800) hist.splice(0, hist.length - 800);
+  r.hist = hist;
+  // por área: quem tem o registro mais recente (dia, depois quantidade naquele dia)
+  const ult = (P, area) => { let d = -1, n = 0; (P.hist || []).forEach(h => { if (h.a !== area) return; const x = +h.d || 0; if (x > d) { d = x; n = 1; } else if (x === d) n++; }); return d * 1000 + n; };
+  const areas = new Set([...Object.keys(pa.nivel || {}), ...Object.keys(pb.nivel || {})]);
+  r.nivel = {}; r.seguidas = {}; r.ruins = {}; r.rampa = {};
+  areas.forEach(id => {
+    const ua = ult(pa, id), ub = ult(pb, id), src = ua > ub ? pa : ub > ua ? pb : ((pa.nivel || {})[id] || 0) >= ((pb.nivel || {})[id] || 0) ? pa : pb;
+    if ((src.nivel || {})[id] != null) r.nivel[id] = src.nivel[id];
+    ['seguidas', 'ruins', 'rampa'].forEach(c => { if (src[c] && src[c][id] != null) r[c][id] = src[c][id]; });
+  });
+  r.feito = { ...(pa.feito || {}) }; Object.entries(pb.feito || {}).forEach(([d, l]) => { r.feito[d] = [...new Set([...(r.feito[d] || []), ...l])]; });
+  r.labio_s = { ...(pa.labio_s || {}) }; Object.entries(pb.labio_s || {}).forEach(([d, x]) => { r.labio_s[d] = Math.max(r.labio_s[d] || 0, x); });
+  r.desaq = { ...(pa.desaq || {}), ...(pb.desaq || {}) };
+  r.etapaOk = { ...(pa.etapaOk || {}) }; Object.entries(pb.etapaOk || {}).forEach(([k, v]) => { r.etapaOk[k] = r.etapaOk[k] || v; });
+  r.etapa = novo.etapa;   // etapa: a escolha mais recente (pode ter voltado de propósito)
+  if ((pb.trofeus || []).length > (pa.trofeus || []).length) { r.trofeus = pb.trofeus; r.semana = pb.semana; } else { r.trofeus = pa.trofeus; r.semana = pa.semana; }
+  const dec = {}; [...(velho.decor || []), ...(novo.decor || [])].forEach(d => { dec[d.i] = d; }); r.decor = Object.values(dec);
+  return { v: JSON.stringify(r), mod: Math.max(a.mod, b.mod) };
+}
+function syncJuntar(L, R) {
+  if (!R) return L;
+  const out = { v: 1, ls: {}, repert: {}, anot: {}, apag: { ...(R.apag || {}) } };
+  Object.entries(L.apag || {}).forEach(([k, t]) => { out.apag[k] = Math.max(out.apag[k] || 0, t); });
+  new Set([...Object.keys(L.ls), ...Object.keys(R.ls || {})]).forEach(k => {
+    const a = L.ls[k], b = (R.ls || {})[k];
+    out.ls[k] = !a ? b : !b ? a : k === 'tp_estudo' ? syncJuntarEstudo(a, b) : (a.mod >= b.mod ? a : b);
+  });
+  new Set([...Object.keys(L.repert), ...Object.keys(R.repert || {})]).forEach(id => {
+    const a = L.repert[id], b = (R.repert || {})[id], x = !a ? b : !b ? a : ((a.mod || 0) >= (b.mod || 0) ? a : b);
+    if (x && !(out.apag[id] && out.apag[id] >= (x.mod || 0))) out.repert[id] = x;
+  });
+  new Set([...Object.keys(L.anot), ...Object.keys(R.anot || {})]).forEach(k => {
+    const a = L.anot[k], b = (R.anot || {})[k]; out.anot[k] = !a ? b : !b ? a : (a.mod >= b.mod ? a : b);
+  });
+  return out;
+}
+// grava neste aparelho o que veio do outro
+async function syncAplicar(L, M) {
+  let mudou = false;
+  const mod = syncLer('tp_sync_mod'); mod.ls = mod.ls || {}; mod.anot = mod.anot || {};
+  for (const [k, x] of Object.entries(M.ls)) if (!L.ls[k] || L.ls[k].v !== x.v) { Storage.prototype.setItem.__orig.call(localStorage, k, x.v); mod.ls[k] = x.mod; mudou = true; }
+  for (const [id, r] of Object.entries(M.repert)) if (!L.repert[id] || JSON.stringify(L.repert[id]) !== JSON.stringify(r)) { await idbPutCru('repert', r); mudou = true; }
+  for (const id of Object.keys(L.repert)) if (!M.repert[id]) { await idbDel('repert', id); mudou = true; }
+  for (const [k, a] of Object.entries(M.anot)) if (!L.anot[k] || L.anot[k].mod !== a.mod) { await idbPutCru('anot', a.d, k); mod.anot[k] = a.mod; mudou = true; }
+  mod.apag = M.apag; syncGravar('tp_sync_mod', mod);
+  return mudou;
+}
+let syncRodando = false;
+async function syncAgora(manual) {
+  if (syncRodando || !nvToken()) { if (manual && !nvToken()) { if (confirm('Para sincronizar, entre com sua conta Google. Entrar agora?')) nvEntrar(); } return; }
+  syncRodando = true;
+  try {
+    const q = new URLSearchParams({ spaces: 'appDataFolder', q: `name='${SYNC_ARQ}'`, fields: 'files(id)', pageSize: '1' });
+    const l = await (await syncFetch('https://www.googleapis.com/drive/v3/files?' + q)).json();
+    const id = l.files && l.files[0] && l.files[0].id;
+    const R = id ? await (await syncFetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).json() : null;
+    const L = await syncColetar(), M = syncJuntar(L, R);
+    const mudouAqui = await syncAplicar(L, M);
+    const corpo = JSON.stringify(M);
+    if (!R || JSON.stringify(R) !== corpo) {
+      if (id) await syncFetch(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: corpo });
+      else {
+        const fd = new FormData();
+        fd.append('metadata', new Blob([JSON.stringify({ name: SYNC_ARQ, parents: ['appDataFolder'] })], { type: 'application/json' }));
+        fd.append('file', new Blob([corpo], { type: 'application/json' }));
+        await syncFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method: 'POST', body: fd });
+      }
+    }
+    const m = syncLer('tp_sync_mod'); delete m._sujo; syncGravar('tp_sync_mod', m);
+    Storage.prototype.setItem.__orig.call(localStorage, 'tp_sync_ult', String(Date.now()));
+    if (mudouAqui) {
+      CT.lista = null; await ctCarregarLista().catch(() => {}); ctDesenharLista(); ctReperts(); rpListar();
+      if (window.estudoRecarregar) window.estudoRecarregar();
+      if (manual) toastB('⇅ Sincronizado: chegou o que mudou no outro aparelho.');
+    } else if (manual) toastB('⇅ Tudo sincronizado.');
+  } catch (e) {
+    if (manual || e.message === 'permissao') {
+      if (e.message === 'permissao' || e.message === 'login') { if (manual && confirm('Para sincronizar, o Google precisa da permissão nova (pasta do app). Entrar de novo agora?')) nvEntrar(); }
+      else toastB('Não deu para sincronizar (' + e.message + ').');
+    }
+  } finally { syncRodando = false; ctNuvemDesenhar(); }
+}
+window.syncAgora = syncAgora;
+window.syncTeste = { syncJuntar, syncJuntarEstudo };   // para testes
 
 // Para a aba Estudo (hinos em MIDI): índice e download da nuvem
 window.nuvem = { itens: () => NV.itens, baixar: id => nvApi(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, true), token: () => !!nvToken(), entrar: nvEntrar };
