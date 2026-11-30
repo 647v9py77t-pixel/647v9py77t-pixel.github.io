@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261130164341';</script>
+<script>window.APP_VERSAO = '20261130165326';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -3815,13 +3815,13 @@ async function listar() {
   let livros = [];
   try { livros = (await idbAll('livros')).filter(l => !l.oculto); } catch (e) { box.innerHTML = '<p class="note">Este navegador não permite guardar arquivos (modo privado?).</p>'; return; }
   livros.sort((a, b) => (LIVROS.findIndex(l => l.id === a.livro) - LIVROS.findIndex(l => l.id === b.livro)) || a.nome.localeCompare(b.nome));
-  box.innerHTML = livros.length ? livros.map(l => `<div class="bib-item"><button class="bib-abrir" data-id="${esc(l.id)}"><b>📕 ${esc(l.nome)}</b><small>${esc((LIVROS.find(x => x.id === l.livro) || {}).nome || '')} · ${l.paginas || '?'} pág. · ${(l.tam / 1048576).toFixed(1)} MB</small></button><button class="b b2 mini bib-del" data-id="${esc(l.id)}" title="Remover do aparelho">🗑</button></div>`).join('')
+  box.innerHTML = livros.length ? livros.map(l => `<div class="bib-item"><button class="bib-abrir" data-id="${esc(l.id)}"><b>📕 ${esc(l.nome)}</b><small>${l.falta ? '☁️ baixa ao abrir · ' : ''}${esc((LIVROS.find(x => x.id === l.livro) || {}).nome || '')} · ${l.paginas || '?'} pág. · ${(l.tam / 1048576).toFixed(1)} MB</small></button><button class="b b2 mini bib-del" data-id="${esc(l.id)}" title="Remover do aparelho">🗑</button></div>`).join('')
     : '<p class="note">Nenhum PDF ainda. Toque em "Adicionar PDF" e escolha as apostilas no app Arquivos.</p>';
   box.querySelectorAll('.bib-abrir').forEach(b => b.onclick = () => abrirLeitor(b.dataset.id, 1));
   box.querySelectorAll('.bib-del').forEach(b => b.onclick = async () => {
     const l = livros.find(x => x.id === b.dataset.id);
     if (!confirm(`Remover "${l.nome}" deste aparelho? As anotações dele também serão apagadas.`)) return;
-    await idbDel('livros', l.id);
+    await idbDel('livros', l.id); syncArqApagado(l.arquivo || l.nome, l.tam, l.pk);
     const anot = await tx('anot', 'readonly', st => st.getAllKeys());
     for (const k of anot || []) if (String(k).startsWith(l.id + ':')) await idbDel('anot', k);
     listar(); desenharPlano();
@@ -3839,7 +3839,7 @@ async function adicionar(files) {
       const cat = LIVROS.find(l => l.chave.test(f.name)) || LIVROS[LIVROS.length - 1];
       const id = cat.id !== 'outro' ? cat.id : 'pdf-' + Date.now();
       const nome = cat.id !== 'outro' ? cat.nome : f.name.replace(/\.pdf$/i, '');
-      await idbPut('livros', { id, livro: cat.id, nome, arquivo: f.name, dados: buf, paginas: doc.numPages, tam: buf.byteLength, criado: Date.now() });
+      await idbPut('livros', { id, livro: cat.id, nome, arquivo: f.name, dados: buf, paginas: doc.numPages, tam: buf.byteLength, criado: Date.now() }); syncSujo();
       doc.destroy();
     } catch (e) { alert('Não consegui abrir "' + f.name + '" como PDF: ' + (e.message || e)); }
   }
@@ -3882,7 +3882,7 @@ const L = { docs: [], fontes: [], pag: 1, escala: 1, ferr: 'mao', cor: '#d62828'
 const totalPag = () => L.fontes.length;
 async function abrirLeitor(id, pag, tarefa) {
   prepararPdf();
-  const l = await idbGet('livros', id); if (!l) return;
+  const l = await lerLivro(id); if (!l || !l.dados) return;
   mostrarLeitor(tarefa ? tarefa.nome : l.nome);
   const doc = await pdfjsLib.getDocument({ data: l.dados.slice(0) }).promise;
   const fontes = []; for (let i = 1; i <= doc.numPages; i++) fontes.push({ tipo: 'pdf', doc, n: i, chave: l.id + ':' + i });
@@ -4289,7 +4289,7 @@ function rpDesenhar() {
     if (a === 'del') {
       if (!confirm(`Tirar "${x.titulo}" do repertório?`)) return;
       it.splice(i, 1);
-      if (x.tipo === 'pdf' && x.origem !== 'acervo') await idbDel('livros', x.ref).catch(() => {});   // do acervo: o arquivo continua no acervo
+      if (x.tipo === 'pdf' && x.origem !== 'acervo') { const l0 = await idbGet('livros', x.ref).catch(() => null); if (l0) syncArqApagado(l0.arquivo || l0.nome, l0.tam, l0.pk); await idbDel('livros', x.ref).catch(() => {}); }   // do acervo: o arquivo continua no acervo
     }
     await rpSalvar(); rpDesenhar();
   }));
@@ -4305,7 +4305,7 @@ async function rpAddPdfs(files) {
       const buf = await f.arrayBuffer();
       const doc = await pdfjsLib.getDocument({ data: buf.slice(0) }).promise;
       const ref = 'rpf' + uid();
-      await idbPut('livros', { id: ref, livro: 'repert', oculto: true, nome: f.name, arquivo: f.name, dados: buf, paginas: doc.numPages, tam: buf.byteLength, criado: Date.now() });
+      await idbPut('livros', { id: ref, livro: 'repert', oculto: true, nome: f.name, arquivo: f.name, dados: buf, paginas: doc.numPages, tam: buf.byteLength, criado: Date.now() }); syncSujo();
       RP.atual.itens.push({ id: uid(), tipo: 'pdf', ref, titulo: f.name.replace(/\.pdf$/i, '').replace(/^\d+\s*[-–._]?\s*/, '') || f.name, paginas: doc.numPages });
       doc.destroy();
     } catch (e) { alert('Não consegui abrir "' + f.name + '" como PDF.'); }
@@ -4404,7 +4404,7 @@ async function rpGerarPdf() {
 }
 async function rpExcluir() {
   const r = RP.atual; if (!r || !confirm(`Excluir o repertório "${r.nome}"? Os PDFs dele também saem do aparelho.`)) return;
-  for (const x of r.itens) if (x.tipo === 'pdf' && x.origem !== 'acervo') await idbDel('livros', x.ref).catch(() => {});
+  for (const x of r.itens) if (x.tipo === 'pdf' && x.origem !== 'acervo') { const l0 = await idbGet('livros', x.ref).catch(() => null); if (l0) syncArqApagado(l0.arquivo || l0.nome, l0.tam, l0.pk); await idbDel('livros', x.ref).catch(() => {}); }
   await idbDel('repert', r.id); syncMarcar('apag', r.id); rpFechar();
 }
 // "412" → [412,412]; "412-413" → [412,413]; "todas"/vazio → null; inválido → false
@@ -4418,11 +4418,11 @@ function intervalo(txt, max) {
 // bytes do PDF de um item de repertório (enviado direto ou vindo do acervo)
 async function dadosPdf(x) {
   if (x.origem === 'acervo') {
-    let a = await idbGet('arquivos', x.ref);
+    let a = await lerArquivo(x.ref);
     if (!a && String(x.ref).startsWith('nv')) { const n = NV.itens.find(i => 'nv' + i.i === x.ref); if (n) { try { await nvBaixar(n, $('ctStatus')); a = await idbGet('arquivos', x.ref); } catch (e) {} } }
     return a && a.dados;
   }
-  const l = await idbGet('livros', x.ref); return l && l.dados;
+  const l = await lerLivro(x.ref); return l && l.dados;
 }
 
 // ---------- Acervo: pastas do tablet sincronizadas (partituras em PDF e cifras em texto) ----------
@@ -4525,10 +4525,10 @@ async function acSincronizar(ev) {
     const meta = { id, colecao: col, nome: e.nome, titulo: e.nome.replace(/^.*\//, '').replace(/\.[^.]+$/, ''), tipo: texto ? 'texto' : 'pdf', tam: e.tam || buf.byteLength, mod: e.mod };
     await idbPut('arquivos', texto ? { texto: textoDe(buf) } : { dados: buf }, id);
     await idbDel('meta', 'txt:' + id); await idbDel('meta', 'txt2:' + id); delete AC.txt[id]; delete AC.cru[id];   // conteúdo mudou: refaz o índice de busca
-    await idbPut('acervo', meta);
+    await idbPut('acervo', meta); syncSujo();
     ant ? trocados++ : novos++;
   }
-  if (remover) for (const [nome, m] of existentes) if (!vistos.has(nome)) { await idbDel('acervo', m.id); await idbDel('arquivos', m.id); await idbDel('meta', 'txt:' + m.id); await idbDel('meta', 'txt2:' + m.id); saiu++; }
+  if (remover) for (const [nome, m] of existentes) if (!vistos.has(nome)) { if (!m.nuvem) syncArqApagado(m.nome, m.tam, m.pk); await idbDel('acervo', m.id); await idbDel('arquivos', m.id); await idbDel('meta', 'txt:' + m.id); await idbDel('meta', 'txt2:' + m.id); saiu++; }
   await idbPut('meta', Date.now(), 'sinc:' + col);
   st.textContent = `Pronto: "${col}" — ${novos} novos, ${trocados} atualizados, ${iguais} iguais${remover ? `, ${saiu} removidos` : ''}.`;
   $('acSinc').hidden = true;
@@ -4537,7 +4537,7 @@ async function acSincronizar(ev) {
 async function acExcluirColecao(col) {
   const ms = AC.meta.filter(m => m.colecao === col);
   if (!confirm(`Tirar a coleção "${col}" (${ms.length} arquivos) do app? Os arquivos no seu tablet não são mexidos.`)) return;
-  for (const m of ms) { await idbDel('acervo', m.id); await idbDel('arquivos', m.id); await idbDel('meta', 'txt:' + m.id); await idbDel('meta', 'txt2:' + m.id); }
+  for (const m of ms) { if (!m.nuvem && !String(m.id).startsWith('nv')) syncArqApagado(m.nome, m.tam, m.pk); await idbDel('acervo', m.id); await idbDel('arquivos', m.id); await idbDel('meta', 'txt:' + m.id); await idbDel('meta', 'txt2:' + m.id); }
   acCarregar();
 }
 function acBuscar() {
@@ -4549,14 +4549,14 @@ function acBuscar() {
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt', { numeric: true }));
   const mostra = achados.slice(0, 60), podeAdd = !!RP.atual;
   box.innerHTML = (q || achados.length <= 60 ? '' : `<p class="note">${achados.length} arquivos. Digite parte do nome para encontrar.</p>`) +
-    (q || achados.length <= 60 ? mostra.map(m => `<div class="ac-res"><button class="ac-abrir" data-id="${m.id}">${m.tipo === 'pdf' ? '📄' : '🎸'} ${esc(m.titulo)}<small>${esc(m.colecao)}${m.nome.includes('/') ? ' · ' + esc(m.nome.replace(/\/[^/]*$/, '')) : ''}</small></button>
+    (q || achados.length <= 60 ? mostra.map(m => `<div class="ac-res"><button class="ac-abrir" data-id="${m.id}">${m.falta ? '☁️' : m.tipo === 'pdf' ? '📄' : '🎸'} ${esc(m.titulo)}<small>${esc(m.colecao)}${m.nome.includes('/') ? ' · ' + esc(m.nome.replace(/\/[^/]*$/, '')) : ''}</small></button>
       ${podeAdd ? `<button class="b b2 mini" data-add="${m.id}">+ Repertório</button>` : ''}</div>`).join('') + (achados.length > 60 && q ? `<p class="note">Mostrando 60 de ${achados.length}. Refine a busca.</p>` : '') : '') +
     (q && !achados.length ? '<p class="note">Nada encontrado.</p>' : '');
   box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => acAbrir(b.dataset.id));
   box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => acParaRepertorio(b.dataset.add, b));
 }
 async function acAbrir(id, pag, culto) {
-  const m = AC.meta.find(x => x.id === id), a = await idbGet('arquivos', id); if (!m || !a) return;
+  const m = AC.meta.find(x => x.id === id), a = await lerArquivo(id); if (!m || !a) return;
   prepararPdf(); mostrarLeitor(m.titulo + (pag ? ` — pág. ${pag}` : ''), culto);
   if (m.tipo === 'texto') { abrirFontes(paginarTexto(m.titulo, a.texto).map((pg, k) => ({ tipo: 'texto', pg, chave: 'acx:' + id + ':' + k })), [], 1, null); return; }
   const doc = await pdfjsLib.getDocument({ data: a.dados.slice(0) }).promise;
@@ -4566,7 +4566,7 @@ async function acAbrir(id, pag, culto) {
 // pag (opcional): coloca só aquela página no repertório; titulo (opcional): nome do item
 // Item de repertório a partir de um arquivo do acervo (pag = só aquela página)
 async function itemDoAcervo(id, pag, titulo) {
-  const m = AC.meta.find(x => x.id === id), a = await idbGet('arquivos', id); if (!m || !a) return null;
+  const m = AC.meta.find(x => x.id === id), a = await lerArquivo(id); if (!m || !a) return null;
   if (m.tipo === 'texto') return { id: uid(), tipo: 'cifra', titulo: titulo || m.titulo, texto: a.texto, modo: 'acordes', st: 0 };
   prepararPdf();
   let paginas = m.paginas;
@@ -4914,7 +4914,7 @@ async function mandarParaCulto(o) {   // o = { titulo, texto } (cifra) | { titul
   const nome = o.titulo.replace(/[\\/:*?"<>|]+/g, ' ').trim() + (texto ? '.txt' : '.pdf');
   await idbPut('arquivos', texto ? { texto: o.texto } : { dados: o.dados }, id);
   const meta = { id, colecao: COL_MINHAS, nome, titulo: o.titulo, tipo: texto ? 'texto' : 'pdf', tam: texto ? o.texto.length : o.dados.byteLength, mod: Date.now() };
-  await idbPut('acervo', meta); AC.meta.push(meta); acDesenhar();
+  await idbPut('acervo', meta); AC.meta.push(meta); acDesenhar(); syncSujo();
   if (!CT.lista) await ctCarregarLista();
   const it = await itemDoAcervo(id, null, o.titulo); if (it) { CT.lista.itens.push(it); await ctSalvar(); ctDesenharLista(); }
   toastB(`"${o.titulo}" foi para a Lista de hoje (aba Culto) e ficou guardado no acervo.`);
@@ -5198,11 +5198,12 @@ async function nvIniciar() {
 }
 
 // ---------- Sincronização iPhone ⇄ iPad (pasta escondida do app no Google Drive) ----------
-// Vai junto: progresso do Estudo, Lista de hoje e repertórios, anotações das partituras da nuvem e das cifras, preferências.
-// Fica em cada aparelho: os arquivos baixados (cada um baixa da nuvem), o Som do dia e o login.
+// Vai junto: progresso do Estudo e do plano dos métodos, Lista de hoje e repertórios, todas as anotações, preferências
+// e os próprios arquivos (Acervo, biblioteca e PDFs dos repertórios: o que só um aparelho tem sobe para a pasta do app).
+// Fica em cada aparelho: o Som do dia (gravações) e o login.
 // Junta sem apagar: em cada coisa vale a mudança mais nova; o histórico de estudo e os dias feitos são somados.
 const SYNC_ARQ = 'transpositor-sync.json';
-const SYNC_PREFS = ['tp_surdina', 'tp_a4', 'tp_fone', 'tp_rampa'];
+const SYNC_PREFS = ['tp_surdina', 'tp_a4', 'tp_fone', 'tp_rampa', 'tp_plano', 'tp_prefs', 'tp_last'];
 const syncLer = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } };
 const syncGravar = (k, v) => { try { Storage.prototype.setItem.__orig.call(localStorage, k, JSON.stringify(v)); } catch (e) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e2) {} } };
 function syncMarcar(tipo, chave) { const m = syncLer('tp_sync_mod'); (m[tipo] = m[tipo] || {})[chave] = Date.now(); m._sujo = 1; syncGravar('tp_sync_mod', m); }
@@ -5222,15 +5223,120 @@ async function syncFetch(url, op) {
   if (!r.ok) throw new Error('http ' + r.status);
   return r;
 }
+
+// ---------- Arquivos de cada aparelho (partituras do Acervo, PDFs da biblioteca e dos repertórios) ----------
+// O mesmo arquivo é reconhecido em qualquer aparelho pelo nome e pelo tamanho (pk). O arquivo que só existe
+// num aparelho sobe uma vez para a pasta escondida do app no Drive; nos outros aparece na lista e baixa ao abrir.
+const pkDe = (nome, tam) => 'f:' + (tam || 0) + ':' + String(nome || '').replace(/^.*\//, '');
+const syncSujo = () => { const m = syncLer('tp_sync_mod'); m._sujo = 1; syncGravar('tp_sync_mod', m); };
+function syncArqApagado(nome, tam, pk) {
+  pk = pk || pkDe(nome, tam);
+  const m = syncLer('tp_sync_mod'); (m.apag = m.apag || {})['P|' + pk] = Date.now(); m._sujo = 1; syncGravar('tp_sync_mod', m);
+  const reg = syncLer('tp_sync_arq'); delete reg[pk]; syncGravar('tp_sync_arq', reg);
+}
+async function syncMapas() {
+  const reg = syncLer('tp_sync_arq');   // pk -> { drive, t } (t = quando entrou no app)
+  const id2pk = {}, pk2id = {}, loc = {}, agora = Date.now();
+  for (const m of await idbAll('acervo').catch(() => [])) {
+    if (String(m.id).startsWith('nv') || m.nuvem) continue;   // da nuvem: já é igual em todos os aparelhos
+    const pk = m.pk || pkDe(m.nome, m.tam);
+    id2pk[m.id] = pk; if (pk2id[pk]) continue; pk2id[pk] = { loja: 'acervo', id: m.id };
+    const r = reg[pk] = reg[pk] || { t: agora }; if (m.remoto && !r.drive) r.drive = m.remoto;
+    loc[pk] = { loja: 'acervo', id: m.id, tipo: m.tipo, falta: !!m.falta,
+      cat: { loja: 'acervo', nome: m.nome, titulo: m.titulo, colecao: m.colecao, tipo: m.tipo, tam: m.tam, paginas: m.paginas || 0, drive: r.drive || '', t: r.t } };
+  }
+  for (const l of await idbAll('livros').catch(() => [])) {
+    const pk = l.pk || pkDe(l.arquivo || l.nome, l.tam);
+    id2pk[l.id] = pk; if (pk2id[pk]) continue; pk2id[pk] = { loja: 'livros', id: l.id };
+    const r = reg[pk] = reg[pk] || { t: agora }; if (l.remoto && !r.drive) r.drive = l.remoto;
+    loc[pk] = { loja: 'livros', id: l.id, tipo: 'pdf', falta: !!l.falta,
+      cat: { loja: 'livros', id0: l.id, livro: l.livro, nome: l.nome, arquivo: l.arquivo, oculto: !!l.oculto, tipo: 'pdf', tam: l.tam, paginas: l.paginas || 0, drive: r.drive || '', t: r.t } };
+  }
+  syncGravar('tp_sync_arq', reg);
+  return { id2pk, pk2id, loc };
+}
+function syncAnotPortavel(k, mp) {
+  if (/^(nv|cifra:|sum:)/.test(k)) return k;
+  const m = k.match(/^(acx:)?(.+):(\d+)$/); if (!m) return null;
+  const pk = mp.id2pk[m[2]]; return pk ? 'P|' + pk + '|' + (m[1] ? 'x' : '') + m[3] : null;
+}
+function syncAnotLocal(k, mp) {
+  if (!k.startsWith('P|')) return k;
+  const i = k.lastIndexOf('|'), d = mp.pk2id[k.slice(2, i)], r = k.slice(i + 1); if (!d) return null;
+  return r[0] === 'x' ? 'acx:' + d.id + ':' + r.slice(1) : d.id + ':' + r;
+}
+function syncRepPortavel(r, mp) {
+  if (!(r.itens || []).some(x => x.tipo === 'pdf' && mp.id2pk[x.ref])) return r;
+  return { ...r, itens: r.itens.map(x => x.tipo === 'pdf' && mp.id2pk[x.ref] ? { ...x, ref: 'P|' + mp.id2pk[x.ref] } : x) };
+}
+function syncRepLocal(r, mp) {
+  if (!(r.itens || []).some(x => String(x.ref || '').startsWith('P|'))) return r;
+  return { ...r, itens: r.itens.map(x => {
+    if (!String(x.ref || '').startsWith('P|')) return x;
+    const d = mp.pk2id[x.ref.slice(2)]; if (!d) return x;
+    const y = { ...x, ref: d.id }; if (d.loja === 'acervo') y.origem = 'acervo'; else if (y.origem === 'acervo') delete y.origem;
+    return y;
+  }) };
+}
+async function baixarDoApp(drive) { return (await syncFetch(`https://www.googleapis.com/drive/v3/files/${drive}?alt=media`)).arrayBuffer(); }
+// conteúdo de um arquivo do Acervo; se ele veio de outro aparelho e ainda não está aqui, baixa agora
+async function lerArquivo(id) {
+  const a = await idbGet('arquivos', id); if (a) return a;
+  const m = AC.meta.find(x => x.id === id) || await idbGet('acervo', id).catch(() => null);
+  if (!m || !m.remoto) return a;
+  toastB('⇅ Baixando "' + m.titulo + '"…');
+  try {
+    const buf = await baixarDoApp(m.remoto), b = m.tipo === 'texto' ? { texto: textoDe(buf) } : { dados: buf };
+    await idbPut('arquivos', b, id); delete m.falta; await idbPut('acervo', m);
+    return b;
+  } catch (e) { toastB('Não consegui baixar "' + m.titulo + '" (' + e.message + '). Entre com o Google e tente de novo.'); return null; }
+}
+async function lerLivro(id) {
+  const l = await idbGet('livros', id); if (!l || l.dados || !l.remoto) return l;
+  toastB('⇅ Baixando "' + l.nome + '"…');
+  try { l.dados = await baixarDoApp(l.remoto); delete l.falta; await idbPut('livros', l); return l; }
+  catch (e) { toastB('Não consegui baixar "' + l.nome + '" (' + e.message + '). Entre com o Google e tente de novo.'); return null; }
+}
+async function subirParaApp(nome, mime, corpo) {
+  const ini = await syncFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mime }, body: JSON.stringify({ name: nome, parents: ['appDataFolder'] }) });
+  const loc = ini.headers.get('Location');
+  if (loc) { const r = await fetch(loc, { method: 'PUT', headers: { 'Content-Type': mime }, body: corpo }); if (!r.ok) throw new Error('http ' + r.status); return (await r.json()).id; }
+  const fd = new FormData();   // sem o endereço do envio em partes: manda de uma vez
+  fd.append('metadata', new Blob([JSON.stringify({ name: nome, parents: ['appDataFolder'] })], { type: 'application/json' }));
+  fd.append('file', corpo);
+  return (await (await syncFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: fd })).json()).id;
+}
+// sobe os arquivos que só este aparelho tem (até ~120 MB por vez; o resto vai nas próximas)
+async function syncEnviarArquivos(M, mp, manual) {
+  let bytes = 0, faltam = 0, foram = 0;
+  const reg = syncLer('tp_sync_arq');
+  for (const [pk, d] of Object.entries(mp.loc)) {
+    const e = M.arq && M.arq[pk]; if (!e || e.drive || d.falta) continue;
+    if (bytes > 120e6) { faltam++; continue; }
+    let corpo, mime = 'application/pdf';
+    if (d.loja === 'acervo') {
+      const a = await idbGet('arquivos', d.id); if (!a) continue;
+      if (d.tipo === 'texto') { mime = 'text/plain'; corpo = new Blob([a.texto || ''], { type: 'text/plain;charset=utf-8' }); } else corpo = new Blob([a.dados], { type: mime });
+    } else { const l = await idbGet('livros', d.id); if (!l || !l.dados) continue; corpo = new Blob([l.dados], { type: mime }); }
+    if (manual) toastB('⇅ Enviando "' + (e.titulo || e.nome) + '"…');
+    try { e.drive = await subirParaApp('arq ' + pk.replace(/[^\w.\- ]+/g, '_').slice(0, 100), mime, corpo); }
+    catch (er) { if (er.message === 'login' || er.message === 'permissao') throw er; faltam++; continue; }
+    reg[pk] = { ...(reg[pk] || { t: e.t || Date.now() }), drive: e.drive }; syncGravar('tp_sync_arq', reg);
+    bytes += corpo.size; foram++;
+  }
+  return { faltam, foram };
+}
 // o que este aparelho tem
 async function syncColetar() {
   const mod = syncLer('tp_sync_mod');
   const ls = {}; ['tp_estudo', ...SYNC_PREFS].forEach(k => { const v = localStorage.getItem(k); if (v != null) ls[k] = { v, mod: (mod.ls || {})[k] || 0 }; });
-  const repert = {}; (await idbAll('repert').catch(() => [])).forEach(r => { repert[r.id] = r; });
+  const mp = await syncMapas();
+  const repert = {}; (await idbAll('repert').catch(() => [])).forEach(r => { repert[r.id] = syncRepPortavel(r, mp); });
   const anot = {}, am = mod.anot || {};
   const chaves = (await tx('anot', 'readonly', st => st.getAllKeys()).catch(() => [])) || [];
-  for (const k of chaves) { if (!/^(nv|cifra:)/.test(String(k))) continue; anot[k] = { d: await idbGet('anot', k), mod: am[k] || 0 }; }
-  return { v: 1, ls, repert, anot, apag: mod.apag || {} };
+  for (const k of chaves) { const p = syncAnotPortavel(String(k), mp); if (!p) continue; anot[p] = { d: await idbGet('anot', k), mod: am[k] || 0 }; }
+  const arq = {}; Object.entries(mp.loc).forEach(([pk, e]) => { arq[pk] = e.cat; });
+  return { v: 1, ls, repert, anot, arq, apag: mod.apag || {}, _mp: mp };
 }
 // junta o progresso do Estudo campo a campo (nenhum aparelho apaga o avanço do outro):
 // níveis/andamentos de cada área = do aparelho que estudou aquela área por último; histórico, dias feitos,
@@ -5277,16 +5383,45 @@ function syncJuntar(L, R) {
   new Set([...Object.keys(L.anot), ...Object.keys(R.anot || {})]).forEach(k => {
     const a = L.anot[k], b = (R.anot || {})[k]; out.anot[k] = !a ? b : !b ? a : (a.mod >= b.mod ? a : b);
   });
+  out.arq = {};
+  new Set([...Object.keys(L.arq || {}), ...Object.keys(R.arq || {})]).forEach(pk => {
+    const a = (L.arq || {})[pk], b = (R.arq || {})[pk];
+    let x = !a ? b : !b ? a : ((a.t || 0) >= (b.t || 0) ? a : b);
+    if (a && b) x = { ...x, drive: x.drive || a.drive || b.drive };
+    const ap = out.apag['P|' + pk]; if (ap && ap >= (x.t || 0)) return;   // apagado depois de entrar
+    out.arq[pk] = x;
+  });
   return out;
 }
 // grava neste aparelho o que veio do outro
-async function syncAplicar(L, M) {
+async function syncAplicar(L, M, mp) {
   let mudou = false;
+  // arquivos que estão em outro aparelho: entram aqui na lista e baixam quando abrir
+  const reg = syncLer('tp_sync_arq');
+  for (const [pk, e] of Object.entries(M.arq || {})) {
+    if (mp.pk2id[pk] || !e.drive) continue;
+    let id;
+    if (e.loja === 'livros') {
+      id = e.id0 && !(await idbGet('livros', e.id0).catch(() => null)) ? e.id0 : 'pdf-' + uid();
+      await idbPutCru('livros', { id, livro: e.livro || 'outro', nome: e.nome, arquivo: e.arquivo || e.nome, paginas: e.paginas, tam: e.tam, oculto: !!e.oculto, criado: Date.now(), pk, remoto: e.drive, falta: true });
+    } else {
+      id = 'ac' + uid();
+      await idbPutCru('acervo', { id, colecao: e.colecao || 'Outros aparelhos', nome: e.nome, titulo: e.titulo || e.nome, tipo: e.tipo || 'pdf', tam: e.tam, paginas: e.paginas || undefined, mod: Date.now(), pk, remoto: e.drive, falta: true });
+    }
+    mp.pk2id[pk] = { loja: e.loja === 'livros' ? 'livros' : 'acervo', id }; mp.id2pk[id] = pk;
+    reg[pk] = { drive: e.drive, t: e.t || Date.now() }; mudou = true;
+  }
+  // apagados em outro aparelho: sai daqui o que ainda não tinha sido baixado
+  for (const [pk, d] of Object.entries(mp.loc)) {
+    if (!d.falta || M.arq[pk] || !(M.apag || {})['P|' + pk]) continue;
+    await idbDel(d.loja, d.id).catch(() => {}); delete mp.pk2id[pk]; delete reg[pk]; mudou = true;
+  }
+  syncGravar('tp_sync_arq', reg);
   const mod = syncLer('tp_sync_mod'); mod.ls = mod.ls || {}; mod.anot = mod.anot || {};
   for (const [k, x] of Object.entries(M.ls)) if (!L.ls[k] || L.ls[k].v !== x.v) { Storage.prototype.setItem.__orig.call(localStorage, k, x.v); mod.ls[k] = x.mod; mudou = true; }
-  for (const [id, r] of Object.entries(M.repert)) if (!L.repert[id] || JSON.stringify(L.repert[id]) !== JSON.stringify(r)) { await idbPutCru('repert', r); mudou = true; }
+  for (const [id, r] of Object.entries(M.repert)) if (!L.repert[id] || JSON.stringify(L.repert[id]) !== JSON.stringify(r)) { await idbPutCru('repert', syncRepLocal(r, mp)); mudou = true; }
   for (const id of Object.keys(L.repert)) if (!M.repert[id]) { await idbDel('repert', id); mudou = true; }
-  for (const [k, a] of Object.entries(M.anot)) if (!L.anot[k] || L.anot[k].mod !== a.mod) { await idbPutCru('anot', a.d, k); mod.anot[k] = a.mod; mudou = true; }
+  for (const [k, a] of Object.entries(M.anot)) if (!L.anot[k] || L.anot[k].mod !== a.mod) { const lk = syncAnotLocal(k, mp); if (!lk) continue; await idbPutCru('anot', a.d, lk); mod.anot[lk] = a.mod; mudou = true; }
   mod.apag = M.apag; syncGravar('tp_sync_mod', mod);
   return mudou;
 }
@@ -5299,8 +5434,10 @@ async function syncAgora(manual) {
     const l = await (await syncFetch('https://www.googleapis.com/drive/v3/files?' + q)).json();
     const id = l.files && l.files[0] && l.files[0].id;
     const R = id ? await (await syncFetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).json() : null;
-    const L = await syncColetar(), M = syncJuntar(L, R);
-    const mudouAqui = await syncAplicar(L, M);
+    const L = await syncColetar(), mp = L._mp; delete L._mp;
+    const M = syncJuntar(L, R);
+    const mudouAqui = await syncAplicar(L, M, mp);
+    const env = await syncEnviarArquivos(M, mp, manual);
     const corpo = JSON.stringify(M);
     if (!R || JSON.stringify(R) !== corpo) {
       if (id) await syncFetch(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: corpo });
@@ -5311,13 +5448,14 @@ async function syncAgora(manual) {
         await syncFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method: 'POST', body: fd });
       }
     }
-    const m = syncLer('tp_sync_mod'); delete m._sujo; syncGravar('tp_sync_mod', m);
+    const m = syncLer('tp_sync_mod'); if (env.faltam) m._sujo = 1; else delete m._sujo; syncGravar('tp_sync_mod', m);
     Storage.prototype.setItem.__orig.call(localStorage, 'tp_sync_ult', String(Date.now()));
     if (mudouAqui) {
+      AC.meta = await idbAll('acervo').catch(() => AC.meta); acDesenhar(); listar();
       CT.lista = null; await ctCarregarLista().catch(() => {}); ctDesenharLista(); ctReperts(); rpListar();
       if (window.estudoRecarregar) window.estudoRecarregar();
       if (manual) toastB('⇅ Sincronizado: chegou o que mudou no outro aparelho.');
-    } else if (manual) toastB('⇅ Tudo sincronizado.');
+    } else if (manual) toastB(env.faltam ? `⇅ Sincronizado. Ainda faltam ${env.faltam} arquivos para enviar; continuam sozinhos.` : '⇅ Tudo sincronizado.');
   } catch (e) {
     if (manual || e.message === 'permissao') {
       if (e.message === 'permissao' || e.message === 'login') { if (manual && confirm('Para sincronizar, o Google precisa da permissão nova (pasta do app). Entrar de novo agora?')) nvEntrar(); }
@@ -5326,7 +5464,7 @@ async function syncAgora(manual) {
   } finally { syncRodando = false; ctNuvemDesenhar(); }
 }
 window.syncAgora = syncAgora;
-window.syncTeste = { syncJuntar, syncJuntarEstudo };   // para testes
+window.syncTeste = { syncJuntar, syncJuntarEstudo, syncAnotPortavel, syncAnotLocal, syncRepPortavel, syncRepLocal, pkDe };   // para testes
 
 // Para a aba Estudo (hinos em MIDI): índice e download da nuvem
 window.nuvem = { itens: () => NV.itens, baixar: id => nvApi(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, true), token: () => !!nvToken(), entrar: nvEntrar };
