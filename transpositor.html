@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261130162427';</script>
+<script>window.APP_VERSAO = '20261130164341';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -484,6 +484,28 @@ textarea{background:var(--card);border:.5px solid var(--borda)}
 .labio-chk>.b:last-of-type,.tempo-dia>.b:last-of-type{border-radius:0 9px 9px 0!important}
 .labio-chk>.b:not(.b2),.tempo-dia>.b:not(.b2){background:var(--card)!important;border-radius:9px!important;box-shadow:inset 0 0 0 2px rgba(118,118,128,.12),0 3px 8px rgba(0,0,0,.12)!important}
 @media (prefers-color-scheme:dark){.labio-chk>.b:not(.b2),.tempo-dia>.b:not(.b2){background:#636366!important}}
+
+/* ================= Opção 3: cores por área ================= */
+:root{--azul:#5856d6;--indigo:#5856d6}
+@media (prefers-color-scheme:dark){:root{--azul:#5e5ce6;--indigo:#5e5ce6}}
+.hero-dia{background:var(--indigo);color:#fff;border-radius:18px;padding:16px 16px 14px;margin:-4px -4px 14px}
+.hero-dia small{color:rgba(255,255,255,.75);font-size:13px;font-weight:500;display:block}
+.hero-dia small::first-letter{text-transform:uppercase}
+.hero-frase{font-size:26px;font-weight:700;letter-spacing:-.4px;margin:4px 0 10px;line-height:1.15}
+.hero-barra{height:6px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
+.hero-barra i{display:block;height:100%;background:#fff;border-radius:3px;transition:width .4s}
+.hero-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.hero-pills span{background:rgba(255,255,255,.18);border-radius:20px;padding:4px 10px;font-size:13px;font-weight:600}
+.dica-parar{display:block;color:var(--sub);margin-top:8px}
+.est-area>summary .ic-area{width:30px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;position:relative;flex:none}
+.ic-area svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ic-area.fora{opacity:.45}
+.ic-area.feito::after{content:'✓';position:absolute;right:-5px;bottom:-5px;width:16px;height:16px;border-radius:50%;background:var(--verde);color:#fff;font-size:11px;font-weight:800;line-height:16px;text-align:center;border:2px solid var(--card)}
+.foco-pill{font-style:normal;font-size:11px;font-weight:700;color:var(--indigo);background:rgba(88,86,214,.14);border-radius:10px;padding:2px 7px;margin-left:6px;vertical-align:2px}
+.niveis span{display:inline-flex;align-items:center;gap:5px;color:var(--txt)}
+.niveis span i{width:8px;height:8px;border-radius:50%;display:inline-block}
+nav.tabs .tab.on{color:var(--indigo)}
+@media (min-width:1024px){nav.tabs .tab svg{color:var(--indigo)}nav.tabs .tab.on{background:var(--indigo)!important}}
 </style>
 </head>
 <body>
@@ -3074,8 +3096,15 @@ function desenharCabecalho() {
   const minFeitos = pd.ids.filter(id => f.includes(id)).reduce((s, id) => s + pd.min[id], 0);
   const seq = sequenciaDias(P, hojeN);
   const nomeA = id => { const a = AREAS.find(x => x.id === id); return a ? a.icone + ' ' + a.nome.split(' (')[0].split(':')[0] : id; };
-  $('estHoje').innerHTML = `<div class="est-top"><div><b>Estudo de hoje</b><br><small>${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div><div class="fogo" title="dias seguidos">🔥 ${seq}</div></div>
-    <div class="ciclo-dia">📅 Hoje: <b>${esc(pd.ciclo.nome)}</b> <small>(carga ${esc(pd.ciclo.carga)})</small>
+  const falta = Math.max(0, pd.total - minFeitos);
+  const frase = feitos >= total ? 'Tudo feito hoje! 🎉' : feitos === 0 ? `Bora tocar ${pd.total} min` : `Faltam ${falta} min`;
+  $('estHoje').innerHTML = `<div class="hero-dia">
+      <small>${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${esc(pd.ciclo.nome)}</small>
+      <div class="hero-frase">${frase}</div>
+      <div class="hero-barra"><i style="width:${Math.round(feitos / total * 100)}%"></i></div>
+      <div class="hero-pills"><span>${minFeitos} de ${pd.total} min</span><span>${feitos} de ${total} partes</span><span title="dias seguidos">🔥 ${seq} ${seq === 1 ? 'dia' : 'dias'}</span></div>
+    </div>
+    <div class="ciclo-dia">📅 Carga de hoje: <b>${esc(pd.ciclo.carga)}</b>
       <label>culto principal <select data-culto>${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((d, i) => `<option value="${i}"${(P.diaCulto == null ? 0 : P.diaCulto) === i ? ' selected' : ''}>${d}</option>`).join('')}</select></label></div>
     ${pd.ciclo === CICLO[0] ? `<p class="foco-txt">⛪ <b>Dia de culto:</b> só aquecer 10–15 min (respiração, bocal, notas longas e o hino). Guarde o lábio para o culto. ${P.cultoTreinoNormal === hoje ? '' : '<button class="b b2 mini" data-normal>Hoje não tem culto: treino normal</button>'}</p>` : ''}
     ${pd.especial ? `<p class="foco-txt">🩹 <b>Dia especial:</b> só notas abertas, sem pistão. Toque <b>sentado</b>, trompete na <b>mão esquerda</b>, e apoie a campana na coxa nas pausas. No aquecimento faça a respiração e os lábios/bocal e toque em "Já aqueci". Sua sequência de dias continua e os níveis do plano normal não mudam. Se doer o braço, pare. <button class="b b2 mini" data-esp="0">Voltar ao plano normal</button></p>` : ''}
@@ -3088,8 +3117,8 @@ function desenharCabecalho() {
     <div class="labio-uso">💋 Lábio hoje: <b>${Math.round(((P.labio_s || {})[hoje] || 0) / 60)} min</b> tocando · descanse o mesmo tempo que toca${(P.desaq || {})[hoje] ? ' · ✅ desaquecido' : ''} <button class="b b2 mini" data-desaq>⛪ Voltei do culto / ensaio</button>${pd.especial ? '' : '<button class="b b2 mini" data-esp="1">🩹 Dia especial (braço/lesão)</button>'}</div>
     <div id="desaqBox"></div>
     ${pd.foco.length ? `<p class="foco-txt">📌 Foco de hoje: <b>${pd.foco.map(id => esc(nomeA(id))).join('</b> e <b>')}</b> (mais tempo onde a nota está mais baixa).</p>` : ''}
-    <div class="barra"><i style="width:${Math.round(feitos / total * 100)}%"></i></div><small>${feitos} de ${total} partes · ${minFeitos} de ${pd.total} min. Pode parar quando precisar: o que fez fica salvo e volta daqui.</small>
-    <div class="niveis">${AREAS.filter(a => (a.gerar || a.tipo === 'ouvido') && !a.especial).map(a => `<span>${a.icone} ${esc(a.nome.split(' (')[0].split(':')[0])} <b>${P.nivel[a.id]}</b></span>`).join('')}</div>`;
+    <small class="dica-parar">Pode parar quando precisar: o que fez fica salvo e volta daqui.</small>
+    <div class="niveis">${AREAS.filter(a => (a.gerar || a.tipo === 'ouvido') && !a.especial).map(a => `<span><i style="background:${(COR_AREA[a.id] || ['#8e8e93'])[0]}"></i>${esc(nomeCurto(a))} <b>${P.nivel[a.id]}</b></span>`).join('')}</div>`;
   const sc = $('estHoje').querySelector('[data-culto]');
   if (sc) sc.onchange = () => { P.diaCulto = +sc.value; salvar(); PD = null; parar(); montar(); };
   const bn = $('estHoje').querySelector('[data-normal]');
@@ -3166,14 +3195,42 @@ function irAquecimento() {
 }
 window.estudoAquecido = aquecido;
 window.irAquecimento = irAquecimento;
+
+// ---------- Ícone colorido de cada área (estilo Ajustes do iPhone) ----------
+const _IC = {
+  vento: '<path d="M3 8h10a3 3 0 1 0-3-3"/><path d="M3 12h15a3 3 0 1 1-3 3"/><path d="M3 16h6"/>',
+  alvo: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>',
+  onda: '<path d="M2 13c2.5-6 5-6 7.5 0s5 6 7.5 0 3.5-5 5-3"/>',
+  agua: '<path d="M2 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>',
+  lingua: '<path d="M5 18V9"/><path d="M12 18V6"/><path d="M19 18v-7"/><circle cx="5" cy="5" r=".8"/><circle cx="19" cy="7" r=".8"/>',
+  raio: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  escada: '<path d="M3 20h5v-5h5v-5h5V5h3"/>',
+  metro: '<path d="M8 3h8l4 18H4z"/><path d="M12 17l5-9"/>',
+  ouvido: '<path d="M6 9a6 6 0 1 1 12 0c0 3-2 4-3 6s-1 5-4 5a3 3 0 0 1-3-3"/><path d="M9.5 10a2.5 2.5 0 0 1 5 0c0 2-2 2-2 4"/>',
+  livro: '<path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H20"/>',
+  nota: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  cruz: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>',
+  cadeado: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+};
+const COR_AREA = {
+  aquec: ['#ff9500', 'vento'], longas: ['#ff3b30', 'alvo'], flex: ['#30b0c7', 'onda'], flow: ['#007aff', 'agua'],
+  artic: ['#ff2d55', 'lingua'], tecnica: ['#ffcc00', 'raio'], escalas: ['#34c759', 'escada'], ritmo: ['#a2845e', 'metro'],
+  ouvido: ['#af52de', 'ouvido'], repert: ['#5856d6', 'livro'], hmidi: ['#00c7be', 'nota'],
+};
+function iconeArea(a, estado) {
+  const [cor, ic] = COR_AREA[a.id] || ['#8e8e93', 'cruz'];
+  const bloq = estado === 'bloq';
+  return `<span class="ck ic-area${estado === 'ok' ? ' feito' : ''}${estado === 'fora' ? ' fora' : ''}" style="background:${bloq ? '#aeaeb2' : cor}"><svg viewBox="0 0 24 24">${_IC[bloq ? 'cadeado' : ic]}</svg></span>`;
+}
+const nomeCurto = a => a.nome.split(' (')[0].split(':')[0];
 function resumoHTML(a) {
-  if (a.extra) return `<span class="ck">${a.icone}</span><span class="nm">${esc(a.nome)}</span><span class="mt">extra · hinos da igreja</span>`;
+  if (a.extra) return `${iconeArea(a)}<span class="nm">${esc(a.nome)}</span><span class="mt">extra · hinos da igreja</span>`;
   const feito = (P.feito[hoje] || []).includes(a.id);
-  if (a.id !== 'aquec' && !feito && !aquecido()) return `<span class="ck">🔒</span><span class="nm">${a.icone} ${esc(a.nome)}</span><span class="mt">depois do aquecimento</span>`;
+  if (a.id !== 'aquec' && !feito && !aquecido()) return `${iconeArea(a, 'bloq')}<span class="nm">${esc(a.nome)}</span><span class="mt">depois do aquecimento</span>`;
   const niv = a.tipo === 'timer' || a.tipo === 'hino' ? '' : ' · nív. ' + P.nivel[a.id];
-  if (foraHoje(a.id) && !feito) return `<span class="ck">➕</span><span class="nm">${a.icone} ${esc(a.nome)}</span><span class="mt">extra · fora do plano de hoje${niv}</span>`;
-  const foco = planoHoje().foco.includes(a.id) ? '📌 ' : '';
-  return `<span class="ck">${feito ? '✅' : '⬜'}</span><span class="nm">${foco}${a.icone} ${esc(a.nome)}</span><span class="mt">${minDe(a)} min${niv}</span>`;
+  if (foraHoje(a.id) && !feito) return `${iconeArea(a, 'fora')}<span class="nm">${esc(a.nome)}</span><span class="mt">extra · fora do plano de hoje${niv}</span>`;
+  const foco = planoHoje().foco.includes(a.id) ? '<i class="foco-pill">foco</i>' : '';
+  return `${iconeArea(a, feito ? 'ok' : '')}<span class="nm">${esc(a.nome)}${foco}</span><span class="mt">${feito ? 'feito · ' : ''}${minDe(a)} min${niv}</span>`;
 }
 function montar() {
   const box = $('estAreas'); box.innerHTML = '';
