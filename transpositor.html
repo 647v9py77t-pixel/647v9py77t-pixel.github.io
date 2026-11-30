@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261130152155';</script>
+<script>window.APP_VERSAO = '20261130155436';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -1570,6 +1570,37 @@ function arbanPrimeiro(k) {
 const ORDEM_MIN = { aquec: 6, longas: 4, flow: 6, flex: 8, tecnica: 7, artic: 5, escalas: 5, ritmo: 8, ouvido: 6, repert: 5 };
 AREAS.sort((a, b) => Object.keys(ORDEM_MIN).indexOf(a.id) - Object.keys(ORDEM_MIN).indexOf(b.id));
 AREAS.forEach(a => { if (ORDEM_MIN[a.id]) a.min = ORDEM_MIN[a.id]; });
+// Dia especial (braço machucado, infiltração…): só notas abertas, sem pistão, segurando com a mão esquerda.
+// Essas partes só aparecem no plano quando o dia especial está ligado; protegem a sequência de dias.
+// Notas escritas: Dó grave 60, Sol 67, Dó do meio 72, Mi 76, Sol agudo 79.
+const AB = (w, d) => ({ w, d }), PAUSA = d => ({ w: null, d });
+AREAS.push(
+  { id: 'ab_longas', nome: 'Notas longas abertas (com bordão)', icone: '🩹', min: 3, especial: true,
+    ref: 'Dia especial: sem pistão. Sentado, trompete só na mão esquerda; apoie a campana na coxa nas pausas.',
+    dica: 'Som cheio e parado, 8 tempos cada, descansando o mesmo tempo. Ajuste por cima do bordão até o som parar de "bater".',
+    gerar: () => ({ titulo: 'Notas longas nas notas abertas', bpm: 60, semRampa: true, bordao: 60, ligado: true,
+      notas: [AB(72, 32), PAUSA(32), AB(67, 32), PAUSA(32), AB(76, 32), PAUSA(32), AB(60, 32), PAUSA(16)] }) },
+  { id: 'ab_lig', nome: 'Ligaduras abertas (sem pistão)', icone: '🩹', min: 3, especial: true,
+    ref: 'Dia especial: troque de nota só com o ar e a forma da boca, nunca com pressão.',
+    dica: 'Bem devagar e suave. Se o Sol de cima não sair limpo, pare no Mi.',
+    gerar: n => ({ titulo: 'Ligaduras nas notas abertas', bpm: 60, semRampa: true, ligado: true,
+      notas: [AB(60, 8), AB(67, 8), AB(60, 16), PAUSA(16),
+        AB(67, 4), AB(72, 4), AB(76, 4), AB(72, 4), AB(67, 16), PAUSA(16),
+        ...(n >= 4 ? [AB(72, 4), AB(76, 4), AB(79, 4), AB(76, 4), AB(72, 16), PAUSA(16)] : [AB(72, 8), AB(76, 8), AB(72, 16), PAUSA(16)])] }) },
+  { id: 'ab_artic', nome: 'Articulação em nota aberta', icone: '🩹', min: 3, especial: true,
+    ref: 'Dia especial: golpe de língua "tu" sem mexer os dedos.',
+    dica: 'Colcheias leves e iguais, som cheio em todas. A língua só libera o ar.',
+    gerar: () => ({ titulo: 'Articulação no Sol e no Dó', bpm: 66, semRampa: true,
+      notas: [...Array(8).fill(0).map(() => AB(67, 2)), AB(67, 8), PAUSA(8), ...Array(8).fill(0).map(() => AB(72, 2)), AB(72, 8), PAUSA(8),
+        AB(67, 4), AB(72, 4), AB(76, 4), AB(72, 4), AB(67, 16)] }) },
+  { id: 'ab_toque', nome: 'Toque de Silêncio (só notas abertas)', icone: '🩹', min: 3, especial: true,
+    ref: 'Toque de clarim tradicional (domínio público): todo em notas abertas.',
+    dica: 'Devagar e cantado, como no fim de uma cerimônia. Respire a cada frase.',
+    gerar: () => ({ titulo: 'Toque de Silêncio', bpm: 56, semRampa: true,
+      notas: [AB(67, 3), AB(67, 1), AB(72, 12), AB(67, 3), AB(72, 1), AB(76, 12),
+        AB(67, 3), AB(72, 1), AB(76, 4), AB(67, 3), AB(72, 1), AB(76, 4), AB(67, 3), AB(72, 1), AB(76, 12),
+        AB(72, 3), AB(76, 1), AB(79, 12), AB(76, 4), AB(72, 4), AB(67, 8), AB(67, 3), AB(67, 1), AB(72, 12)] }) },
+);
 // Extra (fora do plano do dia e dos níveis): hinos da igreja em MIDI, do Drive do Lucas, viram exercício com correção
 AREAS.push({ id: 'hmidi', nome: 'Hinos com correção (MIDI)', icone: '🎼', min: 0, tipo: 'midi', extra: true,
   ref: 'Hinos da igreja em MIDI (do seu Drive): o app tira a melodia, escreve para trompete em Si♭ e corrige nota por nota. É extra: não entra no plano do dia nem mexe nos níveis.',
@@ -1680,8 +1711,14 @@ const diaSemana = hojeN => (hojeN + 4) % 7;
 function cicloDoDia(P, hojeN) { const c = P.diaCulto == null ? 0 : P.diaCulto; return CICLO[(diaSemana(hojeN) - c + 7) % 7]; }
 // Estado do lábio marcado hoje (check-in): 'ok', 'cansado' ou 'dolorido'
 const labioHoje = (P, hojeN) => (P.labioEstado && P.labioEstado.dia === hojeN) ? P.labioEstado.e : 'ok';
+const especialHoje = (P, hojeN) => !!(P.especial && P.especial.dia === hojeN);
 function planoDoDia(P, hojeN, total) {
   const lab = labioHoje(P, hojeN);
+  if (especialHoje(P, hojeN)) {   // dia especial: aquecimento curto + 4 partes só com notas abertas
+    const ab = AREAS.filter(a => a.especial).map(a => a.id);
+    return { total: 15, min: { aquec: 3, ...Object.fromEntries(ab.map(id => [id, 3])) }, fora: AREAS.filter(a => !a.extra && !a.especial && a.id !== 'aquec').map(a => a.id),
+      foco: [], ids: ['aquec', ...ab], ciclo: { nome: 'Dia especial: só notas abertas', carga: 'mínima', peso: {} }, labio: lab, corrido: true, especial: true };
+  }
   const corrido = total === 15 || lab === 'dolorido';   // dia corrido (bebê) ou lábio dolorido: só o essencial
   total = total === 45 ? 45 : 60;
   if (lab === 'cansado') total = 45;
@@ -1690,7 +1727,7 @@ function planoDoDia(P, hojeN, total) {
   const normalHoje = !corrido && P.cultoTreinoNormal === String(hojeN);   // no dia do culto dá para pedir o treino normal
   if (culto && !normalHoje) total = 15;   // dia de culto / dia corrido: só aquecer (10–15 min)
   const aq = ORDEM_MIN.aquec;
-  let ids = AREAS.filter(a => !a.extra).map(a => a.id).filter(id => id !== 'aquec');
+  let ids = AREAS.filter(a => !a.extra && !a.especial).map(a => a.id).filter(id => id !== 'aquec');
   const forca = Object.fromEntries(ids.map(id => [id, forcaArea(P, id)]));
   const fraq = id => forca[id] == null ? 0.5 : Math.max(0, Math.min(1, (95 - forca[id]) / 45));
   // lábio cansado: metade do peso no que mais força (flexibilidade/registro e técnica)
@@ -1872,7 +1909,7 @@ function dicaValvula(w, cents) {
   return { valvulas: v, texto: t };
 }
 
-if (typeof module !== 'undefined') module.exports = { labioHoje, CICLO, cicloDoDia, diaSemana, ETAPAS, LIVROS_REF, etapaAtual, etapaPelosNiveis, criteriosEtapa, planoDoDia, forcaArea, trechoDificil, desafiosDaSemana, AREAS, NIVEL_MAX, fraseOuvido, exercicioModelo, exercicioTempos, progressoPadrao, registrarNota, sequenciaDias, dicaValvula, DEDILHADO, NOMES_PT, diaNum, nomeEscrito };
+if (typeof module !== 'undefined') module.exports = { especialHoje, labioHoje, CICLO, cicloDoDia, diaSemana, ETAPAS, LIVROS_REF, etapaAtual, etapaPelosNiveis, criteriosEtapa, planoDoDia, forcaArea, trechoDificil, desafiosDaSemana, AREAS, NIVEL_MAX, fraseOuvido, exercicioModelo, exercicioTempos, progressoPadrao, registrarNota, sequenciaDias, dicaValvula, DEDILHADO, NOMES_PT, diaNum, nomeEscrito };
 </script>
 <script>// ===== Interface =====
 const $ = id => document.getElementById(id);
@@ -2830,17 +2867,18 @@ function desenharCabecalho() {
     <div class="ciclo-dia">📅 Hoje: <b>${esc(pd.ciclo.nome)}</b> <small>(carga ${esc(pd.ciclo.carga)})</small>
       <label>culto principal <select data-culto>${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((d, i) => `<option value="${i}"${(P.diaCulto == null ? 0 : P.diaCulto) === i ? ' selected' : ''}>${d}</option>`).join('')}</select></label></div>
     ${pd.ciclo === CICLO[0] ? `<p class="foco-txt">⛪ <b>Dia de culto:</b> só aquecer 10–15 min (respiração, bocal, notas longas e o hino). Guarde o lábio para o culto. ${P.cultoTreinoNormal === hoje ? '' : '<button class="b b2 mini" data-normal>Hoje não tem culto: treino normal</button>'}</p>` : ''}
+    ${pd.especial ? `<p class="foco-txt">🩹 <b>Dia especial:</b> só notas abertas, sem pistão. Toque <b>sentado</b>, trompete na <b>mão esquerda</b>, e apoie a campana na coxa nas pausas. No aquecimento faça a respiração e os lábios/bocal e toque em "Já aqueci". Sua sequência de dias continua e os níveis do plano normal não mudam. Se doer o braço, pare. <button class="b b2 mini" data-esp="0">Voltar ao plano normal</button></p>` : ''}
     <div class="labio-chk">💋 Como está o lábio hoje? ${[['ok', '🙂 Normal'], ['cansado', '😐 Cansado'], ['dolorido', '😣 Inchado / dolorido']].map(([v, t]) => `<button class="b mini ${pd.labio === v ? '' : 'b2'}" data-lab="${v}">${t}</button>`).join('')}</div>
     ${pd.labio === 'cansado' ? `<p class="foco-txt">😐 <b>Lábio cansado:</b> ${pd.corrido ? "" : "plano de 45 min, "}menos flexibilidade e técnica, <b>sem agudo hoje</b> (fique até o sol5). Toque suave e descanse mais.</p>` : ""}
     ${pd.labio === 'dolorido' ? '<p class="foco-txt">😣 <b>Lábio inchado ou dolorido:</b> hoje só o essencial, bem suave (pp), sem agudo. Lábio dolorido no dia seguinte costuma ser <b>pressão demais</b> do bocal: use só a pressão para o som sair. Se doer de novo amanhã, folga.</p>' : ''}
     <div class="tempo-dia">Hoje tenho <button class="b mini ${pd.corrido && pd.labio !== 'dolorido' ? '' : 'b2'}" data-td="15">15 min</button><button class="b mini ${!pd.corrido && pd.total === 45 ? '' : 'b2'}" data-td="45">45 min</button><button class="b mini ${!pd.corrido && pd.total === 60 ? '' : 'b2'}" data-td="60">60 min</button></div>
     ${pd.corrido && pd.labio !== 'dolorido' ? '<p class="foco-txt">⏱️ <b>Dia corrido:</b> aquecimento, notas longas e o hino. Conta como dia estudado: o que vale é não parar.</p>' : ''}
     ${linhaMusica(pd)}${linhaDecor()}
-    <div class="labio-uso">💋 Lábio hoje: <b>${Math.round(((P.labio_s || {})[hoje] || 0) / 60)} min</b> tocando · descanse o mesmo tempo que toca${(P.desaq || {})[hoje] ? ' · ✅ desaquecido' : ''} <button class="b b2 mini" data-desaq>⛪ Voltei do culto / ensaio</button></div>
+    <div class="labio-uso">💋 Lábio hoje: <b>${Math.round(((P.labio_s || {})[hoje] || 0) / 60)} min</b> tocando · descanse o mesmo tempo que toca${(P.desaq || {})[hoje] ? ' · ✅ desaquecido' : ''} <button class="b b2 mini" data-desaq>⛪ Voltei do culto / ensaio</button>${pd.especial ? '' : '<button class="b b2 mini" data-esp="1">🩹 Dia especial (braço/lesão)</button>'}</div>
     <div id="desaqBox"></div>
     ${pd.foco.length ? `<p class="foco-txt">📌 Foco de hoje: <b>${pd.foco.map(id => esc(nomeA(id))).join('</b> e <b>')}</b> (mais tempo onde a nota está mais baixa).</p>` : ''}
     <div class="barra"><i style="width:${Math.round(feitos / total * 100)}%"></i></div><small>${feitos} de ${total} partes · ${minFeitos} de ${pd.total} min. Pode parar quando precisar: o que fez fica salvo e volta daqui.</small>
-    <div class="niveis">${AREAS.filter(a => a.gerar || a.tipo === 'ouvido').map(a => `<span>${a.icone} ${esc(a.nome.split(' (')[0].split(':')[0])} <b>${P.nivel[a.id]}</b></span>`).join('')}</div>`;
+    <div class="niveis">${AREAS.filter(a => (a.gerar || a.tipo === 'ouvido') && !a.especial).map(a => `<span>${a.icone} ${esc(a.nome.split(' (')[0].split(':')[0])} <b>${P.nivel[a.id]}</b></span>`).join('')}</div>`;
   const sc = $('estHoje').querySelector('[data-culto]');
   if (sc) sc.onchange = () => { P.diaCulto = +sc.value; salvar(); PD = null; parar(); montar(); };
   const bn = $('estHoje').querySelector('[data-normal]');
@@ -2854,6 +2892,10 @@ function desenharCabecalho() {
     P.labioEstado = { dia: hojeN, e: b.dataset.lab }; salvar(); PD = null; parar(); montar();
   });
   const dq = $('estHoje').querySelector('[data-desaq]'); if (dq) dq.onclick = desaquecer;
+  $('estHoje').querySelectorAll('[data-esp]').forEach(b => b.onclick = () => {
+    if (b.dataset.esp === '1' && !confirm('Ligar o dia especial? Hoje o plano fica só com aquecimento e notas abertas (sem pistão), ~15 min, sem perder a sequência de dias nem os níveis.')) return;
+    P.especial = b.dataset.esp === '1' ? { dia: hojeN } : null; salvar(); PD = null; parar(); montar();
+  });
   $('estHoje').querySelectorAll('[data-revisar]').forEach(b => b.onclick = () => { hmPendente = b.dataset.revisar; const d = $('est_hmidi'); if (!d) return; d.open = true; desenharArea('hmidi'); d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   desenharDesafios();
 }
@@ -2926,7 +2968,8 @@ function montar() {
   const box = $('estAreas'); box.innerHTML = '';
   let abriu = false;
   planoHoje();
-  [...AREAS.filter(a => !foraHoje(a.id)), ...AREAS.filter(a => foraHoje(a.id))].forEach(a => {
+  const vis = AREAS.filter(a => !a.especial || planoHoje().especial);
+  [...vis.filter(a => !foraHoje(a.id)), ...vis.filter(a => foraHoje(a.id))].forEach(a => {
     const d = document.createElement('details'); d.className = 'card est-area' + (foraHoje(a.id) ? ' fora' : ''); d.id = 'est_' + a.id;
     if (!abriu && !a.extra && !foraHoje(a.id) && !(P.feito[hoje] || []).includes(a.id)) { d.open = true; abriu = true; }
     d.innerHTML = `<summary>${resumoHTML(a)}</summary><div class="est-corpo"></div>`;
