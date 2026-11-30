@@ -7,14 +7,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Transpositor">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#1f3a5f">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261130155436';</script>
+<script>window.APP_VERSAO = '20261130162427';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -282,10 +283,211 @@ body.leitor-aberto{overflow:hidden}
 .valv-txt{flex-basis:100%;text-align:center;font-size:14px}
 .af-dica{text-align:center;font-size:15px;min-height:44px;margin:10px 0}
 @media print{header,.tabs,.pane,.cfg,.btns,#aviso,#fonte,.noprint,#toast{display:none!important}body{background:#fff;color:#000;padding:0}.card{border:0;padding:0;background:#fff}main{max-width:none}}
+
+/* ================= Visual de app (iPhone/iPad) =================
+   Barra de navegação no topo com título grande, barra de abas fixa embaixo (como os apps da Apple),
+   cartões sem borda com sombra leve, botões que "afundam" ao toque, transição suave entre abas.
+   iPad deitado: Estudo em duas colunas (painel do dia à esquerda, exercícios à direita). */
+:root{--fundo:#f2f2f7;--card:#fff;--borda:#e5e5ea;--sub:#6e6e73;--b2:rgba(31,58,95,.09);--b2txt:#1f3a5f;--campo:#fff;--pre:#f7f7fa;
+  --sombra:0 1px 2px rgba(0,0,0,.04),0 2px 10px rgba(0,0,0,.05);--barra:76px;--vidro:rgba(249,249,251,.82);--vidro-borda:rgba(0,0,0,.08)}
+@media (prefers-color-scheme:dark){:root{--fundo:#000;--card:#1c1c1e;--borda:#2c2c2e;--sub:#98989f;--b2:rgba(140,180,255,.14);--b2txt:#cfe0ff;--campo:#1c1c1e;--pre:#141416;
+  --sombra:none;--vidro:rgba(22,22,24,.82);--vidro-borda:rgba(255,255,255,.08)}}
+body{padding-bottom:calc(var(--barra) + env(safe-area-inset-bottom) + 16px);-webkit-font-smoothing:antialiased}
+/* barra de navegação (topo) */
+header.nav{position:sticky;top:0;z-index:40;background:var(--vidro);color:var(--txt);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:.5px solid var(--vidro-borda);padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 16px) 8px calc(env(safe-area-inset-left) + 16px);text-align:left!important}
+header.nav .nav-in{max-width:1180px;margin:0 auto;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+header.nav h1{font-size:30px;font-weight:800;letter-spacing:-.4px;margin:0;line-height:1.1;color:var(--txt)}
+header.nav small{display:block;font-size:12px;font-weight:600;color:var(--sub);letter-spacing:.2px}
+header.nav .marca{font-size:13px;font-weight:700;color:var(--b2txt);white-space:nowrap}
+header.nav .marca b{color:#c9971c}
+main{max-width:1180px}
+/* barra de abas (embaixo) */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:45;margin:0;gap:0;display:flex;justify-content:center;
+  padding:6px calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px);
+  background:var(--vidro);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--vidro-borda)}
+nav.tabs .tab{flex:1;max-width:160px;background:none!important;color:var(--sub);border-radius:10px;min-height:52px;padding:4px 2px;font-size:11px;font-weight:600;gap:2px;transition:color .2s,transform .12s}
+nav.tabs .tab i{font-size:24px;filter:grayscale(1);opacity:.55;transition:filter .2s,opacity .2s,transform .2s}
+nav.tabs .tab.on{color:var(--b2txt)}
+nav.tabs .tab.on i{filter:none;opacity:1;transform:translateY(-1px) scale(1.08)}
+nav.tabs .tab:active{transform:scale(.92)}
+/* cartões e listas */
+.card{border:0;box-shadow:var(--sombra);border-radius:16px}
+.est-area>summary{min-height:56px;padding:14px 16px}
+.est-area>summary::after{content:'';width:9px;height:9px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(-45deg);margin-left:4px;opacity:.6;transition:transform .2s}
+.est-area[open]>summary::after{transform:rotate(45deg)}
+.est-area[open]>summary{border-bottom:.5px solid var(--borda)}
+.est-corpo{padding:4px 16px 16px}
+details.acervo>summary,details.card>summary{cursor:pointer}
+h2{font-size:20px;font-weight:800;letter-spacing:-.2px}
+.est-corpo h3,h3{letter-spacing:-.1px}
+/* botões */
+button.b{border-radius:12px;transition:transform .12s,filter .12s,background .2s}
+button.b:active{transform:scale(.97);filter:brightness(.92)}
+button.b2{background:var(--b2);color:var(--b2txt)}
+button.mini{border-radius:10px}
+select,input[type=number],input[type=text],input[type=search],textarea{border-radius:12px;border-color:var(--borda)}
+input[type=search]{background:var(--b2);border-color:transparent}
+.ct-busca{border-radius:14px!important}
+/* subabas do Transpor: controle segmentado */
+.sub-t{background:var(--b2);border-radius:12px;padding:3px;gap:3px;max-width:520px;margin:0 auto 12px}
+.sub-t button{border:0!important;background:none!important;color:var(--txt)!important;border-radius:9px;padding:9px 4px;font-size:14px;transition:background .2s,box-shadow .2s}
+.sub-t button.on{background:var(--card)!important;color:var(--txt)!important;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+/* troca de aba suave */
+.pane:not([hidden]){animation:entraAba .24s ease-out}
+@keyframes entraAba{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.est-area[open] .est-corpo{animation:abre .2s ease-out}
+@keyframes abre{from{opacity:0}to{opacity:1}}
+/* barras flutuantes acima da barra de abas */
+#toast{bottom:calc(var(--barra) + env(safe-area-inset-bottom) + 14px);border-radius:14px;background:rgba(30,30,32,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#descansoBar.on{bottom:calc(var(--barra) + env(safe-area-inset-bottom) + 8px)}
+.ao-vivo{bottom:calc(var(--barra) + env(safe-area-inset-bottom) + 8px)}
+#leitor{z-index:70}
+/* iPad e telas largas */
+@media (min-width:768px){
+  header.nav h1{font-size:34px}
+  main{padding:20px 24px}
+  .card{padding:20px}
+  nav.tabs .tab{flex-direction:row;font-size:13px;gap:8px;max-width:200px}
+  nav.tabs .tab i{font-size:21px}
+  :root{--barra:64px}
+}
+@media (min-width:1024px){
+  #p_estudo{display:grid;grid-template-columns:minmax(340px,400px) 1fr;gap:0 20px;align-items:start}
+  #p_estudo>*{grid-column:1}
+  #p_estudo>#estAreas{grid-column:2;grid-row:1 / span 30}
+  #p_estudo>.note:last-child{grid-column:1 / -1}
+  #p_estudo>#estHoje,#p_estudo>.surd-card{position:relative}
+}
+
+/* --- refinamentos: seletores segmentados, chaves (switch) e linhas compactas --- */
+.labio-chk,.tempo-dia{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:14px;color:var(--sub);font-weight:600;margin:12px 0 4px}
+.labio-chk>.b,.tempo-dia>.b{flex:1 1 0;min-width:0;margin:0;min-height:36px;padding:6px 4px;font-size:13px;border-radius:9px;background:var(--b2)!important;color:var(--txt)!important;box-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.labio-chk>.b:not(.b2),.tempo-dia>.b:not(.b2){background:var(--azul)!important;color:#fff!important}
+@media (prefers-color-scheme:dark){.labio-chk>.b:not(.b2),.tempo-dia>.b:not(.b2){background:#3a6fc4!important}}
+.labio-chk{flex-direction:row}
+.labio-chk::before{content:'';flex-basis:100%;order:2}
+.labio-chk>.b{order:3}
+.tempo-dia::before{content:'';flex-basis:100%;order:2}
+.tempo-dia>.b{order:3}
+.ciclo-dia{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:14px}
+.ciclo-dia label{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:13px}
+.ciclo-dia select{width:auto;min-height:34px;padding:4px 30px 4px 10px;margin:0;font-size:14px}
+.labio-uso{font-size:13.5px;color:var(--sub);gap:4px 8px}
+.labio-uso b{color:var(--txt)}
+.labio-uso .b{margin:2px 0 0!important}
+.foco-txt{background:var(--b2);border-radius:12px;padding:9px 11px;font-size:13.5px;line-height:1.4}
+.niveis span{background:var(--b2)}
+/* chaves no lugar das caixinhas de marcar (opções e ajustes) */
+.chk input[type=checkbox],.surd-chk input[type=checkbox]{-webkit-appearance:none;appearance:none;width:46px;height:28px;border-radius:14px;background:#d1d1d6;position:relative;flex:none;cursor:pointer;transition:background .2s;margin:0}
+.chk input[type=checkbox]::after,.surd-chk input[type=checkbox]::after{content:'';position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .2s}
+.chk input[type=checkbox]:checked,.surd-chk input[type=checkbox]:checked{background:#34c759}
+.chk input[type=checkbox]:checked::after,.surd-chk input[type=checkbox]:checked::after{transform:translateX(18px)}
+@media (prefers-color-scheme:dark){.chk input[type=checkbox],.surd-chk input[type=checkbox]{background:#39393d}}
+.etapa-crit .chk input[type=checkbox]{-webkit-appearance:auto;appearance:auto;width:22px;height:22px;background:none;border-radius:4px}
+.etapa-crit .chk input[type=checkbox]::after{display:none}
+.chk{justify-content:space-between;flex-direction:row-reverse;padding:6px 0;border-bottom:.5px solid var(--borda);margin-top:2px;min-height:44px}
+.chk:last-of-type{border-bottom:0}
+.etapa-crit .chk{flex-direction:row;justify-content:flex-start;border:0}
+.surd-card{padding:12px 16px!important}
+.surd-chk{flex-direction:row-reverse;justify-content:space-between;font-size:15px}
+.surd-chk small{display:none}
+@media (min-width:600px){.surd-chk small{display:inline}}
+
+/* iPhone e iPad em pé: os exercícios do dia logo depois de "Estudo de hoje" */
+@media (max-width:1023px){#p_estudo{display:flex;flex-direction:column}#p_estudo>*{width:100%}#estAreas{order:3}#estEtapa{order:4}#estDesafios{order:5}#estSom{order:6}#cardPlano{order:7}#p_estudo>.note:last-child{order:9}}
+
+/* ================= Linguagem Apple (Human Interface Guidelines) =================
+   Cores do sistema iOS, listas agrupadas, título grande que encolhe ao rolar,
+   barra de abas com ícones de linha (iPhone) e barra lateral (iPad deitado). */
+:root{--azul:#007aff;--verde:#34c759;--verm:#ff3b30;--laranja:#ff9500;--txt:#000;--sub:rgba(60,60,67,.6);--fundo:#f2f2f7;--card:#fff;--borda:rgba(60,60,67,.18);
+  --b2:rgba(118,118,128,.12);--b2txt:#007aff;--h2:#000;--campo:rgba(118,118,128,.12)}
+@media (prefers-color-scheme:dark){:root{--azul:#0a84ff;--verde:#30d158;--verm:#ff453a;--laranja:#ff9f0a;--txt:#fff;--sub:rgba(235,235,245,.6);--fundo:#000;--card:#1c1c1e;--borda:rgba(84,84,88,.6);
+  --b2:rgba(118,118,128,.24);--b2txt:#0a84ff;--h2:#fff;--campo:rgba(118,118,128,.24)}}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;letter-spacing:-.01em}
+h1,h2,h3,.nota-grande,.timer{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",sans-serif}
+a{color:var(--azul)}
+/* título grande que vira título pequeno centralizado ao rolar */
+header.nav{transition:padding .2s}
+header.nav h1{transition:font-size .2s,transform .2s}
+header.nav small,header.nav .marca{transition:opacity .2s}
+body.rolou header.nav{padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:10px}
+body.rolou header.nav .nav-in{justify-content:center}
+body.rolou header.nav h1{font-size:17px!important;font-weight:600;letter-spacing:-.2px}
+body.rolou header.nav small,body.rolou header.nav .marca{display:none}
+body.rolou header.nav .nav-in>div{text-align:center}
+/* barra de abas com ícones de linha */
+nav.tabs .tab svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+nav.tabs .tab.on{color:var(--azul)}
+nav.tabs .tab.on svg{stroke-width:2.2;transform:scale(1.06)}
+nav.tabs .tab{color:#8e8e93;font-size:10.5px;font-weight:500;letter-spacing:.1px}
+/* botões: preenchido (azul do sistema) e cinza com texto azul */
+button.b{background:var(--azul);font-weight:600;letter-spacing:-.2px}
+button.b2{background:var(--b2);color:var(--azul)}
+.rec-est,.rec-btn{background:var(--verm)!important}
+.rec-est::before{content:'';display:inline-block;width:12px;height:12px;border-radius:50%;background:#fff;margin-right:8px;vertical-align:-1px}
+.labio-chk>.b:not(.b2),.tempo-dia>.b:not(.b2){background:var(--card)!important;color:var(--txt)!important;box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+.labio-chk,.tempo-dia{--seg:var(--b2)}
+.labio-chk>.b,.tempo-dia>.b{background:transparent!important}
+.labio-chk::after,.tempo-dia::after{content:none}
+.labio-chk>.b:first-of-type{margin-left:0}
+.seg-fundo{background:var(--b2);border-radius:10px;padding:2px}
+/* chaves (verde do sistema) */
+.chk input[type=checkbox]:checked,.surd-chk input[type=checkbox]:checked{background:var(--verde)}
+.chk input[type=checkbox],.surd-chk input[type=checkbox]{background:rgba(120,120,128,.16)}
+/* listas no estilo Ajustes: linhas com separador recuado e seta */
+.ac-res,.bib-item{border-top:0;position:relative;min-height:48px;padding:4px 0}
+.ac-res+.ac-res::before,.bib-item+.bib-item::before{content:'';position:absolute;top:0;left:0;right:0;border-top:.5px solid var(--borda)}
+.ac-abrir{font-size:16px;color:var(--txt)}
+.ac-abrir small{color:var(--sub);font-size:13px}
+.est-area>summary .ck{width:30px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:var(--b2);font-size:16px;flex:none}
+.est-area>summary .nm{font-weight:500;font-size:16px}
+.est-area>summary .mt{color:var(--sub)}
+.est-area>summary::after{border-color:#c4c4c7;width:8px;height:8px}
+/* títulos de seção como no iOS */
+.ct-sub,.ac-dentro-tit{text-transform:uppercase;font-size:12.5px!important;font-weight:500!important;letter-spacing:.2px;color:var(--sub)!important;margin:16px 4px 6px!important}
+h3{font-size:20px;font-weight:700}
+/* campos */
+select,input[type=number],input[type=text],input[type=search],textarea{background:var(--campo);border:0;border-radius:10px}
+select{background:var(--campo) var(--seta) no-repeat right 12px center}
+textarea{background:var(--card);border:.5px solid var(--borda)}
+.foco-txt{background:var(--b2)}
+.subiu{background:rgba(52,199,89,.15);color:inherit}
+.subiu.nao{background:rgba(255,149,0,.15)}
+.nota-grande.ok{color:var(--verde)}.nota-grande.am{color:var(--laranja)}.nota-grande.er{color:var(--verm)}
+.chip.ok{background:rgba(52,199,89,.18);color:inherit}.chip.am{background:rgba(255,149,0,.2);color:inherit}.chip.er{background:rgba(255,59,48,.18);color:inherit}
+.barra i,.d-barra i{background:var(--verde)}
+.fogo{color:var(--laranja)}
+#toast{top:calc(env(safe-area-inset-top) + 10px);bottom:auto;border-radius:22px;padding:10px 18px;font-weight:500;box-shadow:0 8px 30px rgba(0,0,0,.25);transform:translate(-50%,-10px);transition:opacity .25s,transform .25s}
+#toast.on{opacity:.96;transform:translate(-50%,0)}
+/* iPad deitado: barra lateral (como Notas, Música, Arquivos) */
+@media (min-width:1024px){
+  :root{--lado:250px;--barra:0px}
+  body{padding-left:calc(var(--lado) + env(safe-area-inset-left));padding-bottom:24px}
+  nav.tabs{top:0;bottom:0;left:0;right:auto;width:calc(var(--lado) + env(safe-area-inset-left));flex-direction:column;justify-content:flex-start;gap:2px;
+    padding:calc(env(safe-area-inset-top) + 64px) 12px 20px calc(env(safe-area-inset-left) + 12px);border-top:0;border-right:.5px solid var(--vidro-borda);background:var(--fundo)}
+  nav.tabs::before{content:'Transpositor';position:absolute;top:calc(env(safe-area-inset-top) + 18px);left:calc(env(safe-area-inset-left) + 22px);font-size:22px;font-weight:800;letter-spacing:-.3px;color:var(--txt)}
+  nav.tabs .tab{flex:0 0 auto;max-width:none;width:100%;flex-direction:row;justify-content:flex-start;gap:12px;padding:10px 12px;min-height:44px;font-size:17px;font-weight:500;color:var(--txt);border-radius:10px}
+  nav.tabs .tab svg{width:24px;height:24px;color:var(--azul)}
+  nav.tabs .tab.on{background:var(--azul)!important;color:#fff}
+  nav.tabs .tab.on svg{color:#fff;transform:none}
+  nav.tabs .tab:active{transform:none;filter:brightness(.95)}
+  header.nav .marca{display:none}
+  #descansoBar{left:calc(var(--lado) + 20px)}
+  #toast{left:calc(50% + var(--lado) / 2)}
+}
+
+/* controle segmentado com trilho cinza (iOS) */
+.labio-chk,.tempo-dia{column-gap:0!important}
+.labio-chk>.b,.tempo-dia>.b{background:var(--b2)!important;border-radius:0!important;min-height:34px}
+.labio-chk>.b:first-of-type,.tempo-dia>.b:first-of-type{border-radius:9px 0 0 9px!important}
+.labio-chk>.b:last-of-type,.tempo-dia>.b:last-of-type{border-radius:0 9px 9px 0!important}
+.labio-chk>.b:not(.b2),.tempo-dia>.b:not(.b2){background:var(--card)!important;border-radius:9px!important;box-shadow:inset 0 0 0 2px rgba(118,118,128,.12),0 3px 8px rgba(0,0,0,.12)!important}
+@media (prefers-color-scheme:dark){.labio-chk>.b:not(.b2),.tempo-dia>.b:not(.b2){background:#636366!important}}
 </style>
 </head>
 <body>
-<header><h1>Trans<span>positor</span></h1><p>🎺 Para trompete em Si♭ · gravar, ler e transpor</p></header>
+<header class="nav"><div class="nav-in"><div><small id="subAba">Trompete em Si♭</small><h1 id="tituloAba">Estudo</h1></div><span class="marca">🎺 Trans<b>positor</b></span></div></header>
 <main>
   <section class="card cfg">
     <div class="row">
@@ -299,10 +501,10 @@ body.leitor-aberto{overflow:hidden}
   </section>
 
   <nav class="tabs">
-    <button class="tab" data-t="estudo"><i>🎺</i>Estudo</button>
-    <button class="tab" data-t="culto"><i>⛪</i>Culto</button>
-    <button class="tab" data-t="transpor"><i>🔁</i>Transpor</button>
-    <button class="tab" data-t="afinador"><i>🎯</i>Afinador</button>
+    <button class="tab" data-t="estudo"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Estudo</span></button>
+    <button class="tab" data-t="culto"><svg viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H20"/><path d="M12 6v6M9 9h6"/></svg><span>Culto</span></button>
+    <button class="tab" data-t="transpor"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4"/><path d="M20 16H6l4 4"/></svg><span>Transpor</span></button>
+    <button class="tab" data-t="afinador"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-6"/><circle cx="12" cy="16" r="1.5"/><path d="M3 20h18"/></svg><span>Afinador</span></button>
   </nav>
   <div class="sub-t" id="subTransp" hidden>
     <button data-s="gravar">🎤 Gravar</button><button data-s="partitura">🎼 Partitura</button><button data-s="cifra">📝 Cifra</button>
@@ -334,7 +536,6 @@ body.leitor-aberto{overflow:hidden}
   </section>
 
   <section class="card pane" id="p_culto">
-    <h2 style="margin-top:0">⛪ Culto</h2>
     <input type="search" id="ctBusca" class="ct-busca" placeholder="🔍 Nº ou nome do hino" enterkeyhint="search" autocomplete="off">
     <div class="ct-filtros" id="ctFiltros"></div>
     <div class="ct-nuvem" id="ctNuvem"></div>
@@ -1952,6 +2153,9 @@ function tab(name) {
   if ($('subTransp')) $('subTransp').hidden = !sub;
   if (sub) try { localStorage.setItem('tp_sub', name); } catch (e) {}
   document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== 'p_' + name);
+  // título grande da barra de cima (como nos apps do iPhone/iPad) e volta ao topo ao trocar de aba
+  const TIT = { estudo: ['Estudo', 'Plano do dia'], culto: ['Culto', 'Lista, hinos e repertórios'], gravar: ['Transpor', 'Gravar e transcrever'], partitura: ['Transpor', 'Partitura'], cifra: ['Transpor', 'Cifra'], afinador: ['Afinador', 'Trompete em Si♭'] }[name];
+  if (TIT && document.getElementById('tituloAba')) { const mudou = document.getElementById('tituloAba').textContent !== TIT[0]; document.getElementById('tituloAba').textContent = TIT[0]; document.getElementById('subAba').textContent = TIT[1]; if (mudou) window.scrollTo({ top: 0 }); }
   // Estudo e Afinador não usam o instrumento/tom de destino nem o painel de resultado
   document.body.classList.toggle('so-pane', name === 'estudo' || name === 'afinador' || name === 'repert' || name === 'culto');
   if (name === 'culto' && window.cultoEntrar) window.cultoEntrar();
@@ -2417,6 +2621,13 @@ window.addEventListener('DOMContentLoaded', () => {
     mostrar(c.checked);
     if (typeof toast === 'function') toast(c.checked ? '🔇 Modo surdina ligado' : 'Modo surdina desligado');
   });
+});
+
+// ---------- Título grande que encolhe ao rolar (como nos apps da Apple) ----------
+window.addEventListener('DOMContentLoaded', () => {
+  let ult = null;
+  const ver = () => { const r = window.scrollY > 24; if (r !== ult) { document.body.classList.toggle('rolou', r); ult = r; } };
+  window.addEventListener('scroll', ver, { passive: true }); ver();
 });
 </script>
 <script>// ===== Aba Estudo (rotina diária com progressão) e Afinador =====
