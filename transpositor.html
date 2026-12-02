@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261130165326';</script>
+<script>window.APP_VERSAO = '20261202122724';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -4369,6 +4369,51 @@ async function rpAbrirTudo() {
   const { fontes, docs } = await rpFontes(r);
   abrirFontes(fontes, docs, 1, null);
 }
+// ---------- Enquadramento das páginas no PDF único ----------
+// Toda página sai em A4 (em pé; deitada se a música for bem mais larga que alta), sem a margem branca que sobra,
+// centralizada e alinhada no topo: nenhuma página fica pequena, deslocada ou num tamanho diferente das outras.
+const A4_PT = [595.28, 841.89], MG_PT = 22;
+// caixa do que não é branco num canvas, em frações 0–1 (null = página em branco)
+function caixaConteudo(cv) {
+  const W = cv.width, H = cv.height, d = cv.getContext('2d').getImageData(0, 0, W, H).data;
+  const passo = Math.max(1, Math.round(W / 500)), borda = Math.round(Math.min(W, H) * 0.012); // a borda ignora sombra de scanner
+  const lin = new Uint16Array(H), col = new Uint16Array(W);
+  for (let y = borda; y < H - borda; y += passo) for (let x = borda; x < W - borda; x += passo) {
+    const k = (y * W + x) * 4;
+    if (d[k] * .3 + d[k + 1] * .59 + d[k + 2] * .11 < 190) { lin[y]++; col[x]++; }
+  }
+  const ok = v => v >= 2; // um pontinho solto (sujeira) não conta
+  let y0 = lin.findIndex(ok), x0 = col.findIndex(ok);
+  if (y0 < 0 || x0 < 0) return null;
+  let y1 = H - 1; while (y1 > y0 && !ok(lin[y1])) y1--;
+  let x1 = W - 1; while (x1 > x0 && !ok(col[x1])) x1--;
+  const f = 0.015 * W; // folga em volta do conteúdo
+  return { x0: Math.max(0, x0 - f) / W, y0: Math.max(0, y0 - f) / H, x1: Math.min(W, x1 + passo + f) / W, y1: Math.min(H, y1 + passo + f) / H };
+}
+// onde o conteúdo (w × h pt) entra na folha A4; larg0 = largura da página original (limita o zoom de trechos pequenos);
+// a folha só fica deitada se a página original já era deitada
+function encaixeA4(w, h, larg0, deitada) {
+  const [PW, PH] = deitada ? [A4_PT[1], A4_PT[0]] : A4_PT;
+  const s = Math.min((PW - 2 * MG_PT) / w, (PH - 2 * MG_PT) / h, PW / larg0 * 1.4);
+  return { PW, PH, s, X: (PW - w * s) / 2, Y: PH - MG_PT - h * s };
+}
+// página de PDF copiada como vetor (sem perder qualidade), recortada no conteúdo e encaixada no A4
+async function paginaEnquadrada(out, f, orig) {
+  const pj = await f.doc.getPage(f.n), v1 = pj.getViewport({ scale: 1 }), vp = pj.getViewport({ scale: 500 / v1.width });
+  const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  await pj.render({ canvasContext: g, viewport: vp }).promise;
+  const c = caixaConteudo(cv) || { x0: 0, y0: 0, x1: 1, y1: 1 };
+  // cantos da caixa na tela → coordenadas do PDF original (já leva em conta rotação e recorte da página)
+  const pts = [[c.x0, c.y0], [c.x1, c.y0], [c.x0, c.y1], [c.x1, c.y1]].map(([a, b]) => vp.convertToPdfPoint(a * vp.width, b * vp.height));
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+  const bb = { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
+  const emb = await out.embedPage(orig.getPage(f.n - 1), bb);
+  const bw = bb.right - bb.left, bh = bb.top - bb.bottom, rot = ((pj.rotate || 0) % 360 + 360) % 360, vira = rot === 90 || rot === 270;
+  const e = encaixeA4(vira ? bh : bw, vira ? bw : bh, v1.width, v1.width > v1.height * 1.1), s = e.s;
+  const pos = rot === 90 ? [e.X, e.Y + s * bw] : rot === 180 ? [e.X + s * bw, e.Y + s * bh] : rot === 270 ? [e.X + s * bh, e.Y] : [e.X, e.Y];
+  out.addPage([e.PW, e.PH]).drawPage(emb, { x: pos[0], y: pos[1], width: bw * s, height: bh * s, rotate: PDFLib.degrees(-rot) });
+}
 // PDF único de verdade (pdf-lib): sumário e cifras como páginas A4; PDFs copiados sem perder qualidade
 async function rpGerarPdf() {
   const r = RP.atual; if (!r || !r.itens.length) return;
@@ -4385,12 +4430,22 @@ async function rpGerarPdf() {
       if (f.tipo === 'pdf' && !an.length) {
         const ref = f.item.ref;
         if (!cache[ref]) cache[ref] = await PDFLib.PDFDocument.load(await dadosPdf(f.item), { ignoreEncryption: true });
-        const [pg] = await out.copyPages(cache[ref], [f.n - 1]); out.addPage(pg);
+        try { await paginaEnquadrada(out, f, cache[ref]); }
+        catch (e) { const [pg] = await out.copyPages(cache[ref], [f.n - 1]); out.addPage(pg); } // se não der, copia como veio
       } else {
         // páginas de texto ou com anotações viram imagem (A4 a ~150 dpi)
-        const cv = await desenharFonte(f, 1240); const g = cv.getContext('2d'); an.forEach(t => tracar(g, t, cv.width, cv.height));
+        let cv = await desenharFonte(f, 1240); const g = cv.getContext('2d'); an.forEach(t => tracar(g, t, cv.width, cv.height));
+        let e = { PW: A4_PT[0], PH: A4_PT[0] * cv.height / cv.width, s: A4_PT[0] / cv.width, X: 0, Y: 0 };
+        if (f.tipo === 'pdf') { // partitura anotada: recorta e encaixa no A4 como as outras
+          const v0 = (await f.doc.getPage(f.n)).getViewport({ scale: 1 }), larg0 = v0.width, c = caixaConteudo(cv);
+          if (c) {
+            const x = Math.round(c.x0 * cv.width), y = Math.round(c.y0 * cv.height), w = Math.round((c.x1 - c.x0) * cv.width), h = Math.round((c.y1 - c.y0) * cv.height);
+            const cc = document.createElement('canvas'); cc.width = w; cc.height = h; cc.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, w, h); cv = cc;
+          }
+          const pt = larg0 / 1240; e = encaixeA4(cv.width * pt, cv.height * pt, larg0, v0.width > v0.height * 1.1); e.s *= pt;
+        }
         const jpg = await out.embedJpg(await (await fetch(cv.toDataURL('image/jpeg', 0.88))).arrayBuffer());
-        const W = 595.28, H = W * cv.height / cv.width; const pg = out.addPage([W, H]); pg.drawImage(jpg, { x: 0, y: 0, width: W, height: H });
+        out.addPage([e.PW, e.PH]).drawImage(jpg, { x: e.X, y: e.Y, width: cv.width * e.s, height: cv.height * e.s });
       }
     }
     docs.forEach(d => d.destroy());
@@ -4948,6 +5003,7 @@ async function svgParaPdf(svg, titulo) {
 }
 window.mandarParaCulto = mandarParaCulto;
 window.svgParaPdf = svgParaPdf;
+window.pdfEnquadrar = { caixaConteudo, encaixeA4, paginaEnquadrada };
 
 // ---------- Colar a lista do culto (texto do WhatsApp) e montar sozinho ----------
 // Cada linha vira um louvor: número (656, "nº 656", "hino 656") e/ou nome. Tira marcadores (1., -, •), rótulos ("Ceia:"),
