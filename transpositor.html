@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261202122724';</script>
+<script>window.APP_VERSAO = '20261203105708';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -506,6 +506,13 @@ textarea{background:var(--card);border:.5px solid var(--borda)}
 .niveis span i{width:8px;height:8px;border-radius:50%;display:inline-block}
 nav.tabs .tab.on{color:var(--indigo)}
 @media (min-width:1024px){nav.tabs .tab svg{color:var(--indigo)}nav.tabs .tab.on{background:var(--indigo)!important}}
+
+/* ================= Rotina 50 min: "Para que serve" e Escuta do dia ================= */
+.praque{background:var(--b2);border-radius:12px;padding:8px 12px;margin:8px 0}
+.praque summary{font-weight:600;cursor:pointer;color:var(--indigo)}
+.praque p{margin:6px 0;font-size:14px;line-height:1.4}
+.escuta-dia{background:var(--card);border:.5px solid var(--borda);border-radius:14px;padding:10px 12px;margin-top:10px;line-height:1.4}
+.escuta-dia .b{display:inline-block;margin-top:6px;text-decoration:none}
 </style>
 </head>
 <body>
@@ -1543,9 +1550,10 @@ const AREAS = [
     ref: 'Na linha do James Stamp: ar → lábios/bocal → instrumento. As outras partes do estudo só abrem depois do aquecimento do dia.',
     dica: 'Ligaduras lentas e suaves, sem forçar. Pense "para baixo" ao subir e "para cima" ao descer. Respire entre as linhas e descanse o mesmo tempo que tocou.',
     texto: nivel => [
-      'Lábios sem bocal: vibre no Dó grave por 6–8 tempos e suba meio tom por vez até o Sol do meio' + (nivel >= 4 ? ' (meta: Dó do meio).' : '.'),
+      'Buzzing (lábios sem bocal): vibre no Dó grave por 6–8 tempos e suba meio tom por vez até o Sol do meio' + (nivel >= 4 ? ' (meta: Dó do meio).' : '.'),
       'Bocal: segure com polegar e indicador perto da ponta, pressão leve. Entrada em "pronto – respira – toca", com "tu".',
     ],
+    praque: { para: 'Acordar ar, lábios e corpo antes de exigir som. Começa pelo corpo solto (alongamento), depois o ar, os lábios sozinhos (buzzing) e só então o instrumento.', quando: 'Sempre primeiro, todo dia. Em dia de culto ou de lábio cansado, ele já vale como estudo leve.', atencao: 'Ombros e pescoço soltos. Nada de força: se apertar o bocal no aquecimento, o resto do dia sai apertado.' },
     // Instrumento: arcos lentos ligados (padrão próprio), descendo meio tom por linha. O tom de partida muda a cada dia (regra do Stamp).
     gerar(n, dia) {
       const linhas = Math.min(10, 4 + Math.floor(n / 2));
@@ -1565,9 +1573,11 @@ const AREAS = [
   },
   {
     id: 'longas', nome: 'Notas longas e afinação', icone: '🎯', min: 8,
-    ref: 'No estilo das notas longas de Schlossberg e dos First Studies de Arban.',
+    ref: 'No estilo das notas longas de Schlossberg e dos First Studies de Arban. Em dias alternados: bend (abaixar meio tom só com o lábio).',
     dica: 'Som cheio e estável, sem mexer na afinação. A correção mede a afinação de cada nota em cents.',
-    gerar(n) {
+    praque: { para: 'Som centrado e afinado: o ar firme e o lábio estável seguram a nota sem ela balançar.', quando: 'Quando o som está fino, abafado ou a afinação foge. Em dias alternados vem o bend, que treina o centro da nota.', atencao: 'Olhe o afinador só de vez em quando: o ouvido tem que achar o centro sozinho.' },
+    gerar(n, dia) {
+      if (dia % 2 === 1) return bendEx(n);
       const bpm = 60, notas = [];
       const desce = Math.min(13, 4 + n);                 // Sol4 descendo cromaticamente
       for (let i = 0; i < desce && 67 - i >= 54; i++) notas.push({ w: 67 - i, d: 16 }, { w: null, d: 8 });
@@ -1578,6 +1588,7 @@ const AREAS = [
   },
   {
     id: 'flex', nome: 'Flexibilidade (ligaduras de lábio)', icone: '〰️', min: 8,
+    praque: { para: 'Trocar de nota só com o ar e os lábios (sem pistão), que é a base de agudo, resistência e legato.', quando: 'Quando os saltos travam, o agudo sai apertado ou as ligaduras quebram. No plano pelos livros, alterne Bai Lin, Colin e Douglas.', atencao: 'Ar mais rápido para subir, sem empurrar o bocal. Cansou? Pare e descanse o mesmo tempo que tocou.' },
     ref: 'No estilo do Bai Lin (Lip Flexibilities): o mesmo desenho nas 7 posições (0, 2, 1, 1-2, 2-3, 1-3, 1-2-3), descendo meio tom a cada linha. Padrões próprios do app.',
     dica: 'Tudo ligado, sem língua: mude de nota só com o ar e os lábios. Respire entre uma posição e a outra. Embocadura cansada? Baixe o nível.',
     gerar(n, dia) {
@@ -1608,6 +1619,7 @@ const AREAS = [
   },
   {
     id: 'flow', nome: 'Flow: ar contínuo (legato longo)', icone: '🌊', min: 6,
+    praque: { para: 'Ar contínuo: frases longas num fôlego, com o som igual do grave ao agudo.', quando: 'Quando as frases morrem no fim ou o som muda de cor entre as notas.', atencao: 'Uma respiração por linha, bem cheia e sem barulho.' },
     ref: 'No estilo dos Flow Studies do Cichowicz: um arco ligado num fôlego só, que sobe e volta, repetido descendo meio tom. Contornos próprios do app.',
     dica: 'Uma respiração por linha. Ar rápido e constante, as notas só "mudam de cor". Cresça na subida, diminua na descida e termine a última nota com som cheio.',
     gerar(n) {
@@ -1631,7 +1643,8 @@ const AREAS = [
   },
   {
     id: 'artic', nome: 'Articulação (golpe de língua)', icone: '👅', min: 7,
-    ref: 'Baseado nos estudos de golpe de língua simples do Arban (domínio público).',
+    ref: 'Baseado nos estudos de golpe de língua simples do Arban (domínio público). Os nº da rotina (13, 15, 21, 24, 25, 28, 32) estão no Plano de estudo, pela página do livro.',
+    praque: { para: 'Língua leve e regular: todas as notas começam iguais, com o ar sempre ligado por trás.', quando: 'Quando as notas saem com "ataques" duros, irregulares ou atrasados. No Arban, estude as partes em paralelo (legato, língua, pontuados), não página por página.', atencao: 'A língua só interrompe o ar; quem faz o som é o ar.' },
     dica: 'Língua leve, "tu", ar contínuo entre as notas. Todas as notas com o mesmo volume e duração.',
     gerar(n, dia) {
       // níveis 1–3: os "First Studies" originais do Arban, nota por nota
@@ -1649,11 +1662,12 @@ const AREAS = [
   },
   {
     id: 'tecnica', nome: 'Clarke: Technical Studies', icone: '⚡', min: 7,
-    ref: 'H. L. Clarke, Technical Studies (1912, domínio público), nota por nota. Começa pelos nº 37 e 39 (2º Estudo). Clarke: toque piano, ligado, e repita num fôlego só; depois com língua simples e dupla.',
+    praque: { para: 'Dedos soltos e coordenados com o ar (Clarke): a escala sai igual, sem tropeços.', quando: 'Quando os dedos travam nas passagens rápidas ou as notas "embolam". A rotina pede os nº 32, 34 e 36.', atencao: 'Piano, ligado e num fôlego. O andamento só sobe quando estiver limpo.' },
+    ref: 'H. L. Clarke, Technical Studies (1912, domínio público), nota por nota. Rotina: nº 32, 34, 36, 37 e 39 (2º Estudo). Clarke: toque piano, ligado, e repita num fôlego só; depois com língua simples e dupla.',
     dica: 'Clarke pede mínima = 80–120: comece bem mais devagar e deixe o app subir o andamento. Dinâmica piano, acento leve na 1ª nota de cada grupo. Lábios e dedos soltos.',
     gerar(n, dia) {
       // nível -> exercícios disponíveis (o mais novo aparece mais vezes)
-      const POOL = [null, [1, 4, 7, 10, 13], [10, 13, 16, 19, 22, 25], [37, 39], [37, 39, 36, 38], [37, 39, 38, 40], [38, 40, 41],
+      const POOL = [null, [1, 4, 7, 10, 13], [10, 13, 16, 19, 22, 25], [32, 34, 36, 37, 39], [32, 34, 36, 37, 39, 38], [37, 39, 38, 40], [38, 40, 41],
         [40, 41, 42], [41, 42, 43], [42, 43, 44], [27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44]][n];
       const num = POOL[dia % POOL.length];
       return clarkeExercicio(num);
@@ -1661,9 +1675,15 @@ const AREAS = [
   },
   {
     id: 'escalas', nome: 'Escalas e arpejos', icone: '🪜', min: 7,
-    ref: 'Escalas maiores e arpejos do Arban, com o tom mudando a cada dia (ciclo das quintas).',
+    ref: 'Escalas maiores e arpejos do Arban, com o tom mudando a cada dia. Da rotina, um por dia: cromática do Fá♯ grave, Fá♯ maior ligado, pentatônica subindo em semitons e arpejos descendo.',
     dica: 'Afinação por cima do bordão (nota de fundo). Ouça os intervalos contra a tônica.',
+    praque: { para: 'Conhecer o instrumento em todos os tons: cromática, Fá♯ maior em 2 oitavas ligada, pentatônica subindo em semitons e arpejos descendo. O app alterna um por dia.', quando: 'Sempre que for tocar num tom novo, improvisar ou quando os dedos se perdem nos sustenidos/bemóis.', atencao: 'Afinação sobre a nota de fundo; na cromática, dedos exatamente juntos com a língua/ar.' },
     gerar(n, dia) {
+      const v = dia % 5;
+      if (v === 1) return cromaticaFa(n);
+      if (v === 2) return faSustenidoLigado(n);
+      if (v === 3) return pentaSemitons(n);
+      if (v === 4) return arpejosDescendo(n);
       const tons = [[0], [0, 5, 7], [0, 5, 7, 10, 2], [0, 5, 7, 10, 2, 3, 9], [0, 5, 7, 10, 2, 3, 9, 8, 4], [0, 5, 7, 10, 2, 3, 9, 8, 4, 1, 11, 6]][Math.min(5, n - 1)];
       const pc = tons[((dia * 2654435761) >>> 0) % tons.length];   // tom sorteado por dia (prática intercalada)
       const menor = n >= 7 && dia % 2 === 1;
@@ -1685,6 +1705,7 @@ const AREAS = [
   },
   {
     id: 'ritmo', nome: 'Leitura rítmica', icone: '🥁', min: 8,
+    praque: { para: 'Ler o ritmo certo de primeira e tocar no tempo.', quando: 'Quando trava em figuras pontuadas, síncopes ou semicolcheias numa partitura nova.', atencao: 'Conte em voz alta antes de tocar.' },
     ref: 'Os ritmos entram na mesma ordem do Getchell (Practical Studies): semínimas → colcheias → pontuadas → semicolcheias. Frases novas todo dia.',
     dica: 'Pratique mais lentamente, entendendo os ritmos. Conte em voz alta antes ("1 e 2 e…"); na semínima pontuada, a colcheia curta é o "e" do tempo 2.',
     gerar(n, dia) {
@@ -1741,6 +1762,61 @@ const AREAS = [
     ],
   },
 ];
+
+// ---------- Exercícios da rotina de 50 min (padrões gerados pelo app) ----------
+const fechaCompasso = notas => { const r = notas.reduce((s, x) => s + x.d, 0) % 16; if (r) notas.push({ w: null, d: 16 - r }); };
+// Bend: mesma posição, abaixa meio tom só com o lábio e volta ao centro
+function bendEx(n) {
+  const base = n <= 3 ? [67, 66, 65, 64] : n <= 6 ? [72, 71, 70, 69, 67, 66] : [76, 74, 72, 71, 70, 69, 67];
+  const notas = [];
+  base.forEach(t => { notas.push({ w: t, d: 8 }, { w: t - 1, d: 8 }, { w: t, d: 8 }, { w: null, d: 8 }); });
+  return { titulo: 'Bend: abaixar meio tom com o lábio', bpm: 60, notas, fifthsW: 0, bordao: null, ligado: true, semRampa: true,
+    nota: 'Use o MESMO dedilhado da 1ª nota de cada grupo: a nota do meio (meio tom abaixo) sai abrindo a garganta e relaxando o lábio, sem mexer no pistão. Depois volte para o centro da nota. A correção mostra se o bend chegou ao meio tom.',
+    praque: { para: 'Achar o centro da nota: quem sabe sair dele de propósito sabe voltar. Fortalece o lábio sem pressão.', quando: 'Quando o som está "preso" ou desafinado, e antes de estudar agudo.', atencao: 'Sem apertar o bocal e sem mudar o pistão. Se não chegar ao meio tom, desça só um pouco e volte: com o tempo abre.' } };
+}
+// Escala cromática de 2 oitavas a partir do Fá♯ grave (1 oitava nos níveis iniciais)
+function cromaticaFa(n) {
+  const topo = n >= 4 ? 78 : 66, notas = [];
+  for (let w = 54; w <= topo; w++) notas.push({ w, d: 2 });
+  for (let w = topo - 1; w >= 54; w--) notas.push({ w, d: 2 });
+  notas[notas.length - 1].d = 8; fechaCompasso(notas);
+  return { titulo: `Cromática do Fá♯ grave (${n >= 4 ? '2 oitavas' : '1 oitava'})`, bpm: 60 + n * 6, bpmIni: 52, notas, fifthsW: 0, bordao: null,
+    nota: n >= 4 ? 'Da rotina: 2 oitavas (Fá♯3–Fá♯5).' : 'Meta da rotina: 2 oitavas. O app abre a 2ª oitava a partir do nível 4.',
+    praque: { para: 'Dedos e ar juntos em todas as notas do instrumento, sem pular nenhuma posição.', quando: 'Todo dia como "faxina" dos dedos; e quando alguma nota específica sai suja.', atencao: 'Dedilhado exato (Fá♯3 = 1-2-3; Sol♯3 = 2-3) e a língua junto com o dedo.' } };
+}
+// Fá♯ maior em 2 oitavas, tudo ligado
+function faSustenidoLigado(n) {
+  const duas = n >= 4, esc = ESCALA_MAIOR.slice();
+  if (duas) ESCALA_MAIOR.slice(1).forEach(g => esc.push(12 + g));
+  const linha = esc.concat(esc.slice(0, -1).reverse());
+  const notas = linha.map(g => ({ w: 54 + g, d: 2 })); notas[notas.length - 1].d = 8; fechaCompasso(notas);
+  return { titulo: `Fá♯ maior ligado (${duas ? '2 oitavas' : '1 oitava'})`, bpm: 56 + n * 6, bpmIni: 50, notas, fifthsW: fifthsDoTom(6), bordao: 54, ligado: true,
+    nota: duas ? 'Da rotina: duas oitavas ligadas, num fôlego se der.' : 'Meta da rotina: 2 oitavas ligadas (abre no nível 4).',
+    praque: { para: 'Legato com ar contínuo num tom cheio de sustenidos, que tira os dedos da zona de conforto.', quando: 'Quando o legato quebra nas trocas de posição ou os dedos atrasam.', atencao: 'Ar firme por baixo de tudo; os dedos trocam rápido e o som não para.' } };
+}
+// Pentatônica maior subindo meio tom a cada vez (Dó, Dó♯, Ré…)
+function pentaSemitons(n) {
+  const voltas = n <= 3 ? 4 : n <= 6 ? 6 : 8, PEN = [0, 2, 4, 7, 9, 12, 9, 7, 4, 2, 0], notas = [];
+  for (let k = 0; k < voltas; k++) {
+    const t = 60 + k; if (t + 12 > 79) break;
+    PEN.forEach((g, i) => notas.push({ w: t + g, d: i === PEN.length - 1 ? 4 : 2 }));
+    fechaCompasso(notas);   // o resto do compasso é a respiração
+  }
+  return { titulo: 'Pentatônica maior subindo em semitons', bpm: 60 + n * 6, bpmIni: 56, notas, fifthsW: 0, bordao: null,
+    praque: { para: 'Ouvido e dedos em todos os tons; a pentatônica é a escala mais usada para improvisar e para enfeitar hinos.', quando: 'Antes de tocar de ouvido ou improvisar; quando um tom novo "assusta".', atencao: 'Cante a primeira volta antes de tocar. Cada tom novo tem que soar igual ao anterior.' } };
+}
+// Arpejos maiores (e menores nos níveis altos) descendo, na região média e grave
+function arpejosDescendo(n) {
+  const tons = n <= 3 ? [69, 68, 67, 66] : [72, 71, 70, 69, 68, 67, 66], notas = [];   // a nota de baixo fica entre Fá♯3 e Dó4
+  tons.forEach((top, i) => {
+    const menor = n >= 6 && i % 2 === 1, A = menor ? [0, -5, -9, -12] : [0, -5, -8, -12];
+    A.forEach((g, k) => notas.push({ w: top + g, d: k === A.length - 1 ? 8 : 4 })); notas.push({ w: null, d: 4 });
+  });
+  fechaCompasso(notas);
+  return { titulo: 'Arpejos descendo (região média e grave)', bpm: 56 + n * 6, bpmIni: 52, notas, fifthsW: 0, bordao: null,
+    nota: 'Cada grupo começa na nota de cima e desce pelo acorde até a oitava de baixo.',
+    praque: { para: 'Som cheio no grave e saltos descendentes sem "cair" a nota: a embocadura fica no lugar e o ar segue firme.', quando: 'Quando o grave sai fraco ou desafinado, ou a nota de baixo do salto "racha".', atencao: 'Não abra demais a boca ao descer; deixe o ar fazer o trabalho.' } };
+}
 
 // ---------- Banco de dados: H. L. Clarke, Technical Studies (1912, domínio público) ----------
 // Conferidos contra o livro: 1º Estudo (ex. 1–25) e 2º Estudo (ex. 27–44), incluindo 37 e 39.
@@ -3118,6 +3194,7 @@ function desenharCabecalho() {
     <div id="desaqBox"></div>
     ${pd.foco.length ? `<p class="foco-txt">📌 Foco de hoje: <b>${pd.foco.map(id => esc(nomeA(id))).join('</b> e <b>')}</b> (mais tempo onde a nota está mais baixa).</p>` : ''}
     <small class="dica-parar">Pode parar quando precisar: o que fez fica salvo e volta daqui.</small>
+    ${escutaHTML()}
     <div class="niveis">${AREAS.filter(a => (a.gerar || a.tipo === 'ouvido') && !a.especial).map(a => `<span><i style="background:${(COR_AREA[a.id] || ['#8e8e93'])[0]}"></i>${esc(nomeCurto(a))} <b>${P.nivel[a.id]}</b></span>`).join('')}</div>`;
   const sc = $('estHoje').querySelector('[data-culto]');
   if (sc) sc.onchange = () => { P.diaCulto = +sc.value; salvar(); PD = null; parar(); montar(); };
@@ -3223,6 +3300,25 @@ function iconeArea(a, estado) {
   return `<span class="ck ic-area${estado === 'ok' ? ' feito' : ''}${estado === 'fora' ? ' fora' : ''}" style="background:${bloq ? '#aeaeb2' : cor}"><svg viewBox="0 0 24 24">${_IC[bloq ? 'cadeado' : ic]}</svg></span>`;
 }
 const nomeCurto = a => a.nome.split(' (')[0].split(':')[0];
+// Quadro "Para que serve": cada parte diz o propósito, quando usar e o que observar
+function praqueHTML(p) {
+  if (!p) return '';
+  return `<details class="praque"><summary>🎯 Para que serve</summary><p><b>Para quê:</b> ${esc(p.para)}</p>${p.quando ? `<p><b>Quando usar:</b> ${esc(p.quando)}</p>` : ''}${p.atencao ? `<p><b>Preste atenção:</b> ${esc(p.atencao)}</p>` : ''}</details>`;
+}
+// Escuta do dia: um músico por dia para ouvir fraseado e som (abre a busca no YouTube)
+const ESCUTA = [
+  ['Aquiles Moraes', 'trompete', 'choro e jazz brasileiro: som brilhante e frase cantada'],
+  ['Silvério Pontes', 'trompete', 'choro e samba: repare na articulação e no balanço'],
+  ['Joatan Nascimento', 'trompete', 'som redondo e fraseado lírico'],
+  ['Raul de Souza', 'trombone', 'jazz e samba: ouça como ele constrói as frases'],
+  ['Raul de Barros', 'trombone', 'gafieira e choro: melodia com "molho"'],
+  ['Nailor Proveta', 'sax e clarinete', 'improviso e linguagem do choro e do jazz'],
+];
+function escutaHTML() {
+  const [nome, inst, foco] = ESCUTA[diaNum() % ESCUTA.length];
+  return `<div class="escuta-dia">🎧 <b>Escuta do dia:</b> ${esc(nome)} <small>(${esc(inst)})</small><br><small>${esc(foco)}. Ouça 1 música inteira antes ou depois de estudar.</small>
+    <a class="b b2 mini" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(nome + ' ' + inst)}">▶ Ouvir no YouTube</a></div>`;
+}
 function resumoHTML(a) {
   if (a.extra) return `${iconeArea(a)}<span class="nm">${esc(a.nome)}</span><span class="mt">extra · hinos da igreja</span>`;
   const feito = (P.feito[hoje] || []).includes(a.id);
@@ -3270,7 +3366,7 @@ function desenharArea(id, exTreino) {
   if (a.tipo === 'hino') return desenharHino(a, el);
   if (a.tipo === 'ouvido') return desenharOuvido(a, el);
   const ex = exTreino || gerarEx(a); exAtual[id] = ex;
-  el.innerHTML = `${exTreino ? `<div class="treino-bar"><span>${esc(exTreino._rotulo || '🎯 Treino do trecho (não conta nota)')}</span><button class="b b2 mini" data-volta>${exTreino._rotulo ? '↩ Voltar' : '↩ Exercício completo'}</button></div>` : `<p class="ref">${esc(a.ref)}</p>${nivelHTML(a)}`}<h3>${esc(ex.titulo)}</h3><p class="note">${esc(a.dica)}</p>
+  el.innerHTML = `${exTreino ? `<div class="treino-bar"><span>${esc(exTreino._rotulo || '🎯 Treino do trecho (não conta nota)')}</span><button class="b b2 mini" data-volta>${exTreino._rotulo ? '↩ Voltar' : '↩ Exercício completo'}</button></div>` : `<p class="ref">${esc(a.ref)}</p>${nivelHTML(a)}`}<h3>${esc(ex.titulo)}</h3><p class="note">${esc(a.dica)}</p>${praqueHTML(ex.praque || a.praque)}
     <div class="score est-score" id="sc_${id}"></div>
     <div class="ao-vivo" hidden><div class="av-nota">—</div><div class="av-meio"><div class="av-barra"><i></i><b></b></div><div class="av-txt">Afinação ao vivo</div></div></div>
     <div class="legenda" hidden><span class="lg ok">certa</span><span class="lg am">desafinada / fora do tempo</span><span class="lg er">errada / faltou</span></div>
@@ -3383,10 +3479,15 @@ function desenharArea(id, exTreino) {
 // ---------- Aquecimento: 1) respiração guiada  2) lábios/bocal com sirene  3) instrumento (partitura animada) ----------
 function prepararAquecimento(a, el) {
   const n = P.nivel.aquec;
-  const pre = `<div class="aq-passo"><h3>1 · Respiração guiada</h3>
+  const pre = `<div class="aq-passo"><h3>0 · Alongamento e relaxamento (1–2 min)</h3><ol class="passos">
+      <li>Ombros: suba, segure 3 segundos e solte; depois gire para trás 5 vezes.</li>
+      <li>Pescoço: incline devagar para cada lado e para frente, sem forçar.</li>
+      <li>Rosto e mandíbula: boceje, faça "brrr" com os lábios soltos e massageie as bochechas.</li>
+      <li>Em pé ou sentado na ponta da cadeira, coluna alta e joelhos soltos.</li></ol></div>
+    <div class="aq-passo"><h3>1 · Respiração guiada</h3>
       <div class="resp"><div class="resp-bola"><span class="resp-n">8</span></div><div class="resp-txt">Siga o círculo: enche, segura, esvazia.</div></div>
       <div class="btns"><button class="b b2" data-aq="resp">▶ Respirar junto (${n >= 4 ? '8-8-8, 8-1-8, 1-8-8' : '3 × 8-8-8'})</button></div></div>
-    <div class="aq-passo"><h3>2 · Lábios e bocal</h3><ol class="passos">${a.texto(n).map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+    <div class="aq-passo"><h3>2 · Buzzing: lábios e bocal</h3><ol class="passos">${a.texto(n).map(t => `<li>${esc(t)}</li>`).join('')}</ol>
       <div class="sirene"><svg viewBox="0 0 300 90"><path class="sir-linha" d="M12 78 C 90 78, 110 10, 150 10 S 210 78, 288 78"/><circle class="sir-ponto" r="8" cx="12" cy="78"/></svg>
       <div class="sir-txt">Sirene: imite no bocal o som que sobe e desce.</div></div>
       <div class="btns"><button class="b b2" data-aq="sir">▶ Sirene (2 vezes)</button></div></div>
@@ -3435,7 +3536,7 @@ function sirene(el, bt) {
 }
 function desenharTimer(a, el) {
   const itens = a.texto(P.nivel[a.id] || 3);
-  el.innerHTML = `<p class="ref">${esc(a.ref)}</p><ol class="passos">${itens.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+  el.innerHTML = `<p class="ref">${esc(a.ref)}</p>${praqueHTML(a.praque)}<ol class="passos">${itens.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
     <div class="timer" id="tm_${a.id}">${minDe(a)}:00</div>
     <div class="btns"><button class="b est-bt" data-a="ini">▶ Iniciar ${minDe(a)} min</button><button class="b b2" data-a="ok">✅ Concluído</button></div>`;
   let fimT = null, iv = null;
@@ -3734,6 +3835,7 @@ window.PLANO_ESTUDO = [
   { id: 'bailin-9-10', livro: 'bailin', nome: 'Exercícios 9 e 10', pag: 12, meta: 72, obs: 'Etapa atual (ex. 10 na pág. 13). Colcheias, até Mi5. Ligado, ar constante.' },
   { id: 'bailin-11', livro: 'bailin', nome: 'Exercício 11 (6/8, troca de dedilhado)', pag: 14, meta: 60, obs: 'Próximo: comece só pelas posições 0, 2 e 1. Toque a mesma nota nas duas posições indicadas com a mesma afinação.' },
   { id: 'bailin-12', livro: 'bailin', nome: 'Exercício 12', pag: 15, meta: 76, obs: 'Depois: arpejos em colcheias até a 5ª parcial.' },
+  { id: 'getchell-9-10', livro: 'getchell', nome: 'Estudos 9 e 10 (revisão da rotina)', pag: 6, meta: 80, obs: 'Da rotina de 50 min. O 9 está no fim da pág. 6 e o 10 no alto da pág. 7. Para quê: leitura limpa com som bonito, sem pressa. Toque como música (dinâmicas e respirações), não como exercício.' },
   { id: 'getchell-14-16', livro: 'getchell', nome: 'Estudos 14, 15 e 16', pag: 9, feito: true, obs: 'Etapa 1 — Fá maior, 4 colcheias seguidas' },
   { id: 'getchell-17-20', livro: 'getchell', nome: 'Estudos 17 a 20', pag: 10, feito: true, obs: 'Etapa 2 — primeiro 3/4 (17–18 na pág. 10, 19–20 na pág. 11)' },
   { id: 'getchell-20-23', livro: 'getchell', nome: 'Estudos 20 a 23', pag: 11, feito: true, obs: 'Etapa 3 — 22–23 na pág. 12; o 23 é alla breve: conte em 2' },
@@ -3744,8 +3846,24 @@ window.PLANO_ESTUDO = [
   { id: 'cichowicz-p3', livro: 'cichowicz', nome: 'Slurs — Group A (aquecimento)', pag: 3, obs: 'O mesmo contorno em 7 tons, de Dó4 até Fá♯3, à vontade.' },
   { id: 'cichowicz-p5', livro: 'cichowicz', nome: 'V.C. II, ex. 1 a 9', pag: 5, meta: 72, obs: 'Próximo: começa com Dó–Si–Dó; ex. 4–5 trazem saltos ligados.' },
   { id: 'cichowicz-p4b', livro: 'cichowicz', nome: 'V.C. I, ex. 6 a 10 (agudo)', pag: 4, meta: 80, obs: 'Só quando o Dó6 estiver estável.' },
+  { id: 'clarke-32-36', livro: 'clarke', nome: 'Exercícios 32, 34 e 36 (2º Estudo)', pag: 7, meta: 160, obs: 'Da rotina de 50 min. Também estão na parte "Clarke" do Estudo do app, com correção e andamento que sobe. Para quê: dedos soltos e ar contínuo nas escalas; toque piano, ligado e num fôlego.' },
   { id: 'clarke-37-39', livro: 'clarke', nome: 'Exercícios 37 e 39 (2º Estudo)', pag: 8, meta: 160, obs: 'Etapa atual. Também estão na parte "Clarke" do Estudo do app, com partitura, correção e andamento que sobe. Clarke: mínima = 80–120, piano, num fôlego.' },
   { id: 'clarke-38-44', livro: 'clarke', nome: 'Exercícios 38 e 40 a 44', pag: 8, obs: 'Próximo: mesmo padrão em outros tons (até Dó5). Sobem de nível sozinhos no Estudo do app.' },
+  // ---- Arban (edição Goldman/Smith): partes estudadas EM PARALELO, não em sequência. Marque cada uma quando estiver limpa no andamento. ----
+  { id: 'arban-15', livro: 'arban', nome: 'Nº 15, ligado (First Studies)', pag: 15, meta: 76, obs: 'Parte "legato". Toque tudo ligado, sem língua: o ar leva de uma nota à outra. Para quê: som contínuo e igual nas trocas de nota.' },
+  { id: 'arban-21', livro: 'arban', nome: 'Nº 21 (First Studies)', pag: 16, meta: 92, obs: 'Parte "golpe de língua". Arban pede ♩=92 a 160 (nº 20 a 27): comece no mínimo. Para quê: língua leve e regular, todas as notas do mesmo tamanho.' },
+  { id: 'arban-28-32', livro: 'arban', nome: 'Nº 28 e 32 (First Studies)', pag: 18, meta: 88, obs: 'Mesma página. Arban pede ♩=88 a 120 (nº 28 a 40). Para quê: leitura de colcheias com língua clara e respiração no lugar certo.' },
+  { id: 'arban-13', livro: 'arban', nome: 'Nº 13, colcheia pontuada + semicolcheia', pag: 27, meta: 88, obs: 'Parte "pontuados" (Tempo di Marcia). Para quê: a semicolcheia curta e no lugar, sem virar tercina. Conte "1 – e – a" e toque a semicolcheia colada na nota seguinte.' },
+  { id: 'arban-24-25', livro: 'arban', nome: 'Nº 24 e 25 (pág. 30)', pag: 31, meta: 76, obs: 'Arban pede ♩=76 a 104 (nº 24) e 88 a 120 (nº 25). Para quê: ritmo com semicolcheias e língua "tu tu" sempre igual. Devagar e limpo antes de subir.' },
+  // ---- Flexibilidade: Colin e Douglas, em rodízio com o Bai Lin ----
+  { id: 'colin-v3-p3', livro: 'colin', nome: 'Vol. 3, pág. 3 (Seção 1-C e 2-A)', pag: 56, meta: 60, obs: 'Da rotina. Para quê: trocar de harmônico só com ar e lábio, sem apertar. Comece devagar, tudo ligado; se o som fechar, descanse o mesmo tempo que tocou.' },
+  { id: 'douglas-prelim', livro: 'douglas', nome: 'Estudos preliminares', pag: 8, meta: 60, obs: 'Para quê: base da flexibilidade (ligaduras curtas entre harmônicos vizinhos). Ar constante; a embocadura acompanha sem pressionar o bocal.' },
+  // ---- John B. Gage, Aquecimento & Guia Prático (o "Cage" da lista). PDF = pág. impressa − 4. O livro alterna ESCUTE / TOQUE com o MP3 (pasta no Drive). ----
+  { id: 'gage-15', livro: 'gage', nome: 'Pág. 15: Ligaduras (2ª parte)', pag: 11, meta: 60, obs: 'Da rotina, logo depois do aquecimento. Para quê: flexibilidade com o ar, sem língua. Ouça o modelo (ESCUTE) e repita (TOQUE); descanse no mínimo 5 minutos depois, como o livro pede.' },
+  { id: 'gage-10', livro: 'gage', nome: 'Pág. 10: Arpejos estendidos', pag: 6, meta: 60, obs: 'Para quê: arpejo longo num fôlego, piano e musical. Cada exercício numa respiração só; concentre-se em soar bonito, não em subir.' },
+  { id: 'gage-18-19', livro: 'gage', nome: 'Págs. 18–19: Arpejos em 2 oitavas e estudos de articulação', pag: 14, meta: 60, obs: 'Para quê: levar a flexibilidade para a extensão toda (2 oitavas) e depois aplicar a língua nos mesmos desenhos (pág. 19). ESCUTE e TOQUE com o MP3.' },
+  // ---- Linguagem jazz (no lugar do Snidero, com o que temos) ----
+  { id: 'mintzer-1', livro: 'mintzer', nome: 'Estudo 1', pag: 4, meta: 80, obs: 'Para quê: frase de jazz (colcheias "swing", acentos nas notas do contratempo). Ouça a gravação do estudo antes, imite a pronúncia e só depois leia.' },
 ];
 </script>
 <script>// ===== Minha biblioteca: PDFs de estudo guardados SÓ no aparelho (IndexedDB) =====
@@ -3761,10 +3879,21 @@ const toastB = m => { const t = $('toast'); t.textContent = m; t.classList.add('
 const LIVROS = [
   { id: 'stamp', nome: 'James Stamp – Warm-ups + Studies', chave: /stamp/i },
   { id: 'fronke', nome: 'Matt Fronke – Taming the Beast', chave: /fronke|beast/i },
+  { id: 'colin', nome: 'Charles Colin – Lip Flexibilities (vol. 1, 2 e 3)', chave: /colins?\b.*lip\s*flex/i, arq: /colins?\b.*lip\s*flex/i,
+    dica: 'Charles Colins, Lip Flexibilities volume 1, 2 e 3.pdf' },
   { id: 'bailin', nome: 'Bai Lin – Lip Flexibilities', chave: /bai\s*lin|lip\s*flex/i },
-  { id: 'getchell', nome: 'R. W. Getchell – Practical Studies 1', chave: /getchell|practical/i },
-  { id: 'cichowicz', nome: 'Vincent Cichowicz – Flow Studies', chave: /cichowicz|flow/i },
-  { id: 'clarke', nome: 'H. L. Clarke – Technical Studies', chave: /clarke|technical|tecnical/i },
+  { id: 'getchell', nome: 'R. W. Getchell – Practical Studies 1', chave: /getchell|practical/i, arq: /00000050-.*getchell/i },
+  { id: 'cichowicz', nome: 'Vincent Cichowicz – Flow Studies', chave: /cichowicz|flow/i, arq: /00000107-cichowicz/i },
+  { id: 'clarke', nome: 'H. L. Clarke – Technical Studies', chave: /clarke|technical|tecnical/i, arq: /00000111-.*clarke/i },
+  // arq = arquivo exato (a edição das páginas do plano) para abrir direto do Acervo; dica = nome do arquivo no Drive
+  { id: 'arban', nome: 'J. B. Arban – Complete Conservatory Method (Goldman/Smith)', chave: /arban.*goldman|goldman.*arban/i, arq: /arban.*goldman/i,
+    dica: 'Jean Baptiste Arban - Complete Conservatory Method for Trumpet (E.F.Goldman - Walter Smith).pdf' },
+  { id: 'douglas', nome: 'Ernest S. Williams (Douglas) – Flexibilidade', chave: /douglas.*flexib/i, arq: /douglas.*flexib/i,
+    dica: 'Ernest Douglas - Flexibilidade - Método para Trompete.pdf' },
+  { id: 'gage', nome: 'John B. Gage – Aquecimento & Guia Prático', chave: /gage/i, arq: /gage/i,
+    dica: 'AQUECIMENTO E GUIA PRÁTICO - JOHN GAGE.pdf' },
+  { id: 'mintzer', nome: 'Bob Mintzer – 15 Easy Jazz, Blues & Funk (Si♭)', chave: /mintzer/i, arq: /mintzer/i,
+    dica: 'Bob Mintzer - 15 Easy jazz Blues Funk( Bb).pdf' },
   { id: 'outro', nome: 'Outro livro / partitura', chave: /$^/ },
 ];
 // Etapas do plano de estudo (plano.js). feito = etapa já superada.
@@ -3853,13 +3982,19 @@ const salvarPlano = () => { try { localStorage.setItem('tp_plano', JSON.stringif
 async function desenharPlano(livros) {
   const box = $('planoLista'); if (!box) return;
   if (!livros) { try { livros = await idbAll('livros'); } catch (e) { livros = []; } }
-  const tem = new Set(livros.map(l => l.livro));
+  // se o livro não foi adicionado à biblioteca, usa o PDF da mesma edição que já está no Acervo do aparelho
+  const doAcervo = {};
+  try {
+    if (!AC.meta.length) AC.meta = await idbAll('acervo');
+    LIVROS.forEach(c => { if (!c.arq) return; const m = AC.meta.find(x => x.tipo === 'pdf' && c.arq.test(x.nome || x.titulo || '')); if (m) doAcervo[c.id] = m; });
+  } catch (e) {}
+  const tem = new Set(livros.map(l => l.livro).concat(Object.keys(doAcervo)));
   const porLivro = {};
   PLANO.forEach(t => (porLivro[t.livro] = porLivro[t.livro] || []).push(t));
   box.innerHTML = Object.entries(porLivro).map(([lv, ts]) => {
     const cat = LIVROS.find(l => l.id === lv) || { nome: lv };
     const prox = ts.find(t => !estadoT(t).feito);
-    return `<div class="plano-livro"><div class="pl-tit"><b>${esc(cat.nome)}</b>${tem.has(lv) ? '' : ' <small class="falta">PDF não adicionado</small>'}</div>` +
+    return `<div class="plano-livro"><div class="pl-tit"><b>${esc(cat.nome)}</b>${tem.has(lv) ? '' : ` <small class="falta">PDF não adicionado${cat.dica ? ` · no Drive: “${esc(cat.dica)}”` : ''}</small>`}</div>` +
       ts.map(t => {
         const s = estadoT(t);
         return `<div class="pl-item ${s.feito ? 'feito' : ''} ${t === prox ? 'prox' : ''}">
@@ -3871,7 +4006,17 @@ async function desenharPlano(livros) {
   box.querySelectorAll('.pl-ck').forEach(b => b.onclick = () => { const t = PLANO.find(x => x.id === b.dataset.t), s = estadoT(t); s.feito = !s.feito; progPlano[t.id] = s; salvarPlano(); desenharPlano(livros); });
   box.querySelectorAll('.pl-abrir').forEach(b => b.onclick = () => {
     if (window.estudoAquecido && !window.estudoAquecido() && confirm('Você ainda não aqueceu hoje. O aquecimento vem antes de qualquer estudo.\n\nIr para o aquecimento agora?')) return window.irAquecimento();
-    const t = PLANO.find(x => x.id === b.dataset.t); const l = livros.find(x => x.livro === t.livro); if (l) abrirLeitor(l.id, t.pag, t); });
+    const t = PLANO.find(x => x.id === b.dataset.t); const l = livros.find(x => x.livro === t.livro);
+    if (l) abrirLeitor(l.id, t.pag, t); else if (doAcervo[t.livro]) abrirAcervoTarefa(doAcervo[t.livro].id, t.pag, t); });
+}
+// Etapa do plano aberta a partir de um PDF do Acervo (mesmas anotações do Acervo)
+async function abrirAcervoTarefa(id, pag, tarefa) {
+  prepararPdf();
+  const a = await lerArquivo(id); if (!a || !a.dados) return;
+  mostrarLeitor(tarefa.nome);
+  const doc = await pdfjsLib.getDocument({ data: a.dados.slice(0) }).promise;
+  const fontes = []; for (let i = 1; i <= doc.numPages; i++) fontes.push({ tipo: 'pdf', doc, n: i, chave: id + ':' + i });
+  abrirFontes(fontes, [doc], pag, tarefa);
 }
 function estadoT(t) { return progPlano[t.id] || { feito: !!t.feito, bpm: null }; }
 
