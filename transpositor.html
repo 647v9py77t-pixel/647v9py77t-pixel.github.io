@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261203105708';</script>
+<script>window.APP_VERSAO = '20261203110548';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -513,6 +513,26 @@ nav.tabs .tab.on{color:var(--indigo)}
 .praque p{margin:6px 0;font-size:14px;line-height:1.4}
 .escuta-dia{background:var(--card);border:.5px solid var(--borda);border-radius:14px;padding:10px 12px;margin-top:10px;line-height:1.4}
 .escuta-dia .b{display:inline-block;margin-top:6px;text-decoration:none}
+
+/* ================= Aulas animadas, Arban de hoje, bend e MP3 do plano ================= */
+.aulas-bt{margin-top:10px}
+.aula-link{margin:2px 0 8px}
+#aulaBox{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 0 0}
+#aulaBox[hidden]{display:none}
+.aula-card{background:var(--fundo);width:100%;max-width:720px;max-height:100%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 18px);box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+.aula-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:18px;margin-bottom:8px}
+.aula-prog{display:flex;gap:5px;margin:4px 0 10px}
+.aula-prog i{flex:1;height:4px;border-radius:2px;background:var(--b2)}
+.aula-prog i.ja{background:var(--indigo);opacity:.5}.aula-prog i.aqui{background:var(--indigo)}
+.aula-fala{font-size:19px;line-height:1.45;font-weight:500;min-height:4.4em;margin:6px 2px 10px}
+.aula-score{background:#fff;border-radius:12px;padding:6px}
+.aula-vc{width:100%;margin-top:10px}
+.aula-item{display:block;width:100%;text-align:left;margin:6px 0}
+body.aula-aberta{overflow:hidden}
+@media (min-width:1024px){#aulaBox{padding-left:var(--lado);align-items:center}.aula-card{border-radius:18px}}
+.ao-vivo.bend .av-barra{background:linear-gradient(90deg,#e74c3c,#f1c40f 25%,#2ecc71 40%,#2ecc71 60%,#f1c40f 75%,#e74c3c)}
+.pl-audios{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px 38px}
+.pl-player{width:100%;margin-top:4px}
 </style>
 </head>
 <body>
@@ -1770,7 +1790,7 @@ function bendEx(n) {
   const base = n <= 3 ? [67, 66, 65, 64] : n <= 6 ? [72, 71, 70, 69, 67, 66] : [76, 74, 72, 71, 70, 69, 67];
   const notas = [];
   base.forEach(t => { notas.push({ w: t, d: 8 }, { w: t - 1, d: 8 }, { w: t, d: 8 }, { w: null, d: 8 }); });
-  return { titulo: 'Bend: abaixar meio tom com o lábio', bpm: 60, notas, fifthsW: 0, bordao: null, ligado: true, semRampa: true,
+  return { titulo: 'Bend: abaixar meio tom com o lábio', bpm: 60, notas, fifthsW: 0, bordao: null, ligado: true, semRampa: true, bend: true,
     nota: 'Use o MESMO dedilhado da 1ª nota de cada grupo: a nota do meio (meio tom abaixo) sai abrindo a garganta e relaxando o lábio, sem mexer no pistão. Depois volte para o centro da nota. A correção mostra se o bend chegou ao meio tom.',
     praque: { para: 'Achar o centro da nota: quem sabe sair dele de propósito sabe voltar. Fortalece o lábio sem pressão.', quando: 'Quando o som está "preso" ou desafinado, e antes de estudar agudo.', atencao: 'Sem apertar o bocal e sem mudar o pistão. Se não chegar ao meio tom, desça só um pouco e volte: com o tempo abre.' } };
 }
@@ -2906,6 +2926,22 @@ function aoVivo(av, midi, esperada, fifthsW) {
   txt.textContent = Math.abs(cents) <= 10 ? 'Afinado' : `${cents > 0 ? '+' : ''}${cents} cents · ${cents > 0 ? 'alto' : 'baixo'}`;
   return 'cur-' + cls;
 }
+// Bend: na nota do meio de cada grupo (nota, meio tom abaixo, nota), mostra quanto desceu em relação à nota de cima.
+// Barra: esquerda = não desceu, centro = meio tom (meta), direita = passou.
+function aoVivoBend(av, midi, esperada, notas, fifthsW) {
+  const i = esperada ? notas.indexOf(esperada) : -1;
+  if (i < 0 || i % 3 !== 1) { av.classList.remove('bend'); return aoVivo(av, midi, esperada, fifthsW); }
+  av.classList.add('bend');
+  const nota = av.querySelector('.av-nota'), txt = av.querySelector('.av-txt'), pont = av.querySelector('.av-barra b');
+  nota.textContent = 'Bend';
+  if (midi == null) { txt.textContent = 'Desça meio tom sem mexer no pistão'; return null; }
+  const desceu = Math.round((esperada.m + 1 - midi) * 100);
+  pont.style.left = Math.max(0, Math.min(100, desceu / 2)) + '%';
+  const ok = desceu >= 80 && desceu <= 120, perto = desceu >= 50;
+  pont.className = ok ? 'ok' : perto ? 'am' : 'er';
+  txt.textContent = ok ? `Meio tom! (${desceu} cents)` : desceu < 0 ? 'Subiu: relaxe o lábio e abra a garganta' : desceu < 100 ? `Desceu ${desceu} de 100 cents: falta ${100 - desceu}` : `Desceu ${desceu}: passou do meio tom`;
+  return ok ? 'cur-ok' : perto ? 'cur-am' : 'cur-er';
+}
 // Detecção de altura de um bloco do microfone (mesmo YIN do núcleo)
 const dYin = new Float32Array(1024);
 function alturaBloco(buf, sr0) {
@@ -3194,7 +3230,8 @@ function desenharCabecalho() {
     <div id="desaqBox"></div>
     ${pd.foco.length ? `<p class="foco-txt">📌 Foco de hoje: <b>${pd.foco.map(id => esc(nomeA(id))).join('</b> e <b>')}</b> (mais tempo onde a nota está mais baixa).</p>` : ''}
     <small class="dica-parar">Pode parar quando precisar: o que fez fica salvo e volta daqui.</small>
-    ${escutaHTML()}
+    ${escutaHTML()}${arbanHTML()}
+    <button class="b b2 mini aulas-bt" data-aulas>🎓 Aulas de teoria</button>
     <div class="niveis">${AREAS.filter(a => (a.gerar || a.tipo === 'ouvido') && !a.especial).map(a => `<span><i style="background:${(COR_AREA[a.id] || ['#8e8e93'])[0]}"></i>${esc(nomeCurto(a))} <b>${P.nivel[a.id]}</b></span>`).join('')}</div>`;
   const sc = $('estHoje').querySelector('[data-culto]');
   if (sc) sc.onchange = () => { P.diaCulto = +sc.value; salvar(); PD = null; parar(); montar(); };
@@ -3314,6 +3351,151 @@ const ESCUTA = [
   ['Raul de Barros', 'trombone', 'gafieira e choro: melodia com "molho"'],
   ['Nailor Proveta', 'sax e clarinete', 'improviso e linguagem do choro e do jazz'],
 ];
+// Arban de hoje: as partes do Arban do plano em rodízio diário (legato, língua, pontuados…), em paralelo e não em sequência
+function arbanHTML() {
+  const ps = (window.PLANO_ESTUDO || []).filter(t => t.livro === 'arban'); if (!ps.length) return '';
+  let prog = {}; try { prog = JSON.parse(localStorage.getItem('tp_plano') || '{}'); } catch (e) {}
+  const pend = ps.filter(t => !(prog[t.id] ? prog[t.id].feito : t.feito)), lista = pend.length ? pend : ps;
+  const t = lista[diaNum() % lista.length], para = (t.obs.match(/Para quê:[^.]*\./) || [''])[0];
+  return `<div class="escuta-dia arban-dia">📖 <b>Arban de hoje:</b> ${esc(t.nome)} <small>(pág. ${t.pag - 1} do livro · ♩=${t.meta})</small>${para ? `<br><small>${esc(para)}</small>` : ''}
+    <button class="b b2 mini" data-etapa="${esc(t.id)}">Abrir no livro</button></div>`;
+}
+// ---------- Aulas animadas: narração (voz do aparelho), partitura que acende e o exemplo tocando ----------
+const exAula = (titulo, ws, d, bpm, extra) => ({ titulo, bpm, notas: ws.map(w => (Array.isArray(w) ? { w: w[0], d: w[1] } : { w, d })), fifthsW: 0, bordao: null, semRampa: true, ...(extra || {}) });
+const AULAS = [
+  { id: 'bend', titulo: 'Bend: o centro da nota', area: 'longas', so: ex => !!ex.bend, ex: () => bendEx(3), passos: [
+    { f: 'Toda nota do trompete tem um centro: o ponto em que ela soa mais cheia e afinada. O bend treina exatamente isso.' },
+    { f: 'Você toca uma nota, abaixa meio tom só com o lábio e a garganta, sem mexer no pistão, e volta para o centro.' },
+    { f: 'Ouça o modelo. A nota do meio é meio tom mais baixa, mas o dedilhado continua o da primeira nota.', toca: true },
+    { f: 'Para descer, relaxe os cantos da boca e abra a garganta, como se dissesse "ô". Para voltar, ar firme e o lábio de volta ao lugar.' },
+    { f: 'Erro comum: apertar o bocal ou mexer no pistão. Se não chegar ao meio tom, desça só um pouco e volte. Com os dias, abre.' },
+    { f: 'Agora é com você. Na gravação, o medidor mostra quanto a nota desceu, e a meta é o meio da barra: meio tom.', fim: true }] },
+  { id: 'flex', titulo: 'Flexibilidade: trocar de nota só com o ar', area: 'flex', ex: () => exAula('Harmônicos na posição 0', [60, 67, 72, 67, [60, 16]], 8, 60, { ligado: true }), passos: [
+    { f: 'Com o mesmo dedilhado, o trompete dá várias notas: são os harmônicos. Sem pistão, temos Dó, Sol, Dó agudo, Mi, Sol.' },
+    { f: 'Quem escolhe o harmônico é o ar e o lábio. Ar mais rápido sobe; ar mais lento desce. O bocal não precisa apertar.' },
+    { f: 'Ouça: as notas mudam sem a língua, tudo ligado, como uma sirene em degraus.', toca: true },
+    { f: 'Pense na vogal: "ah" no grave e "i" no agudo. A língua sobe e acelera o ar, como num assobio.' },
+    { f: 'Bai Lin, Colin, Douglas e as ligaduras do Gage treinam isso em todas as posições. Descanse o mesmo tempo que tocou.' },
+    { f: 'Agora você: comece devagar e mantenha o som igual em todas as notas.', fim: true }] },
+  { id: 'lingua', titulo: 'Golpe de língua: quem toca é o ar', area: 'artic', ex: () => exAula('Golpe de língua "tu"', [60, 60, 60, 60, 62, 62, 62, 62, [64, 16]], 4, 72), passos: [
+    { f: 'O som do trompete vem do ar. A língua só abre e fecha a passagem, como uma válvula.' },
+    { f: 'Diga "tu": a ponta da língua toca atrás dos dentes de cima e sai rápido. O ar continua soprando entre as notas.' },
+    { f: 'Ouça: todas as notas começam iguais e têm o mesmo tamanho.', toca: true },
+    { f: 'Erro comum: dar um "empurrão" de ar em cada nota. O ar é uma corrente contínua; a língua só corta.' },
+    { f: 'No Arban, estude as partes em paralelo: um dia o legato, outro a língua, outro os pontuados. O cartão "Arban de hoje" faz esse rodízio.' },
+    { f: 'Agora você: língua leve e o mesmo volume do começo ao fim.', fim: true }] },
+  { id: 'pontuado', titulo: 'Colcheia pontuada e semicolcheia', area: 'ritmo', ex: () => exAula('Pontuados', [[60, 3], [62, 1], [64, 3], [65, 1], [67, 3], [65, 1], [64, 3], [62, 1], [60, 16]], 4, 72), passos: [
+    { f: 'A colcheia pontuada vale três quartos do tempo, e a semicolcheia, o quarto que sobra.' },
+    { f: 'Conte "um, e, a" dentro do tempo. A nota longa ocupa o "um" e o "e"; a semicolcheia cai no "a", colada na nota seguinte.' },
+    { f: 'Ouça: curto, longo, curto, longo, com a nota curta sempre no fim do tempo.', toca: true },
+    { f: 'Erro comum: virar tercina, com aquele balanço de swing. No pontuado, a curta é mais curta e mais perto da próxima.' },
+    { f: 'É o que o Arban número 13 treina, em Tempo di Marcia. Bata o ritmo na perna antes de tocar.' },
+    { f: 'Agora você: devagar, contando, e só depois sobe o andamento.', fim: true }] },
+  { id: 'ar', titulo: 'Ar contínuo: o arco da frase', area: 'flow', ex: () => exAula('Arco de flow', [60, 62, 64, 67, 69, 67, 64, 62, [60, 16]], 8, 72, { ligado: true }), passos: [
+    { f: 'Antes da técnica vem o ar. Respire fundo e sem barulho, enchendo a barriga e as costas, sem levantar os ombros.' },
+    { f: 'Sopre uma corrente rápida e constante. As notas só mudam de cor; o ar não para entre elas.' },
+    { f: 'Ouça: um único arco, que sobe e volta, numa respiração só.', toca: true },
+    { f: 'Cresça um pouco na subida e diminua na volta, mas a última nota termina cheia, não morre.' },
+    { f: 'É a ideia dos Flow Studies do Cichowicz: tocar como quem canta uma frase longa.' },
+    { f: 'Agora você: uma respiração por linha.', fim: true }] },
+  { id: 'arpejo', titulo: 'Arpejos: o acorde por dentro', area: 'escalas', so: ex => /Arpejo/i.test(ex.titulo), ex: () => exAula('Arpejo de Dó maior descendo', [72, 67, 64, 60, 64, 67, [72, 8]], 4, 66), passos: [
+    { f: 'O arpejo é o acorde tocado nota por nota: primeira, terça, quinta e oitava.' },
+    { f: 'É a base dos hinos (a harmonia que o órgão toca) e do improviso: as notas do arpejo sempre combinam com o acorde.' },
+    { f: 'Ouça o arpejo descendo e subindo. A terça é a nota que diz se o acorde é maior ou menor.', toca: true },
+    { f: 'Ao descer, não deixe o grave cair: a embocadura fica no lugar e o ar segue firme.' },
+    { f: 'Agora você: arpejos descendo na região média e grave, como na rotina.', fim: true }] },
+];
+const vozPt = () => { const vs = speechSynthesis.getVoices(); return vs.find(v => /pt[-_]BR/i.test(v.lang)) || vs.find(v => /^pt/i.test(v.lang)) || null; };
+let aula = null;
+function falarAula(txt) {
+  return new Promise(ok => {
+    if (!aula || !aula.voz || !('speechSynthesis' in window)) return setTimeout(ok, 400);
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt), v = vozPt(); if (v) u.voice = v; u.lang = 'pt-BR'; u.rate = 1.02;
+    u.onend = u.onerror = () => ok(); speechSynthesis.speak(u);
+  });
+}
+function botaoAula(a, ex) {
+  const A = AULAS.find(x => x.area === a.id && (!x.so || x.so(ex))); if (!A) return '';
+  return `<button class="b b2 mini aula-link" data-aula="${A.id}">🎓 Aula: ${esc(A.titulo)}</button>`;
+}
+function caixaAula() {
+  let box = $('aulaBox'); if (!box) { box = document.createElement('div'); box.id = 'aulaBox'; document.body.appendChild(box); }
+  box.hidden = false; document.body.classList.add('aula-aberta'); return box;
+}
+function fecharAula() {
+  if (aula) aula.tk++; aula = null;
+  try { speechSynthesis.cancel(); } catch (e) {} parar();
+  const box = $('aulaBox'); if (box) { box.hidden = true; box.innerHTML = ''; } document.body.classList.remove('aula-aberta');
+}
+function abrirListaAulas() {
+  const box = caixaAula();
+  box.innerHTML = `<div class="aula-card"><div class="aula-top"><b>🎓 Aulas de teoria</b><button class="b b2 mini" data-x>✕</button></div>
+    <p class="note">Cada aula explica para que serve o exercício, toca o exemplo com a partitura acendendo e termina no "Agora você".</p>
+    ${AULAS.map(A => `<button class="b b2 aula-item" data-aula="${A.id}">${esc(A.titulo)}</button>`).join('')}</div>`;
+  box.querySelector('[data-x]').onclick = fecharAula;
+}
+function abrirAula(id) {
+  const A = AULAS.find(x => x.id === id); if (!A) return;
+  parar(); try { speechSynthesis.cancel(); } catch (e) {}
+  aula = { A, i: 0, voz: true, tk: 0, ex: A.ex() };
+  const box = caixaAula();
+  box.innerHTML = `<div class="aula-card"><div class="aula-top"><b>🎓 ${esc(A.titulo)}</b><button class="b b2 mini" data-x>✕</button></div>
+    <div class="aula-prog">${A.passos.map((p, k) => `<i data-k="${k}"></i>`).join('')}</div>
+    <p class="aula-fala"></p><div class="score est-score aula-score" id="aulaSc"></div>
+    <div class="btns"><button class="b b2" data-ant>◀ Voltar</button><button class="b" data-play>▶ Começar a aula</button><button class="b b2" data-prox>Avançar ▶</button></div>
+    <label class="chk"><input type="checkbox" data-voz checked> Narração em voz</label>
+    <button class="b aula-vc" data-vc hidden>🎺 Agora você</button></div>`;
+  const q = s => box.querySelector(s);
+  q('[data-x]').onclick = fecharAula;
+  q('[data-voz]').onchange = e => { aula.voz = e.target.checked; if (!aula.voz) speechSynthesis.cancel(); };
+  q('[data-ant]').onclick = () => { aula.tk++; mostrarPasso(Math.max(0, aula.i - 1)); };
+  q('[data-prox]').onclick = () => { aula.tk++; mostrarPasso(Math.min(A.passos.length - 1, aula.i + 1)); };
+  q('[data-play]').onclick = () => rodarAula(aula.i);
+  q('[data-vc]').onclick = () => {
+    const ar = A.area, ex = aula.ex; fecharAula();
+    const d = $('est_' + ar); if (!d) return;
+    d.open = true;
+    if (aquecido() && ar !== 'aquec') desenharArea(ar, Object.assign(ex, { _rotulo: '🎓 Exercício da aula (não conta nota)', _voltar: () => desenharArea(ar) }));
+    d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  ABCJS.renderAbc('aulaSc', toABC(writtenView(exercicioModelo(aula.ex), 'Bb', 0, 0), aula.ex.titulo, 'Trompete em Si♭'), { responsive: 'resize', paddingleft: 0, paddingright: 0, paddingtop: 0, add_classes: true });
+  aula.mapa = mapaPartitura($('aulaSc'), aula.ex);
+  mostrarPasso(0);
+}
+function mostrarPasso(i) {
+  if (!aula) return;
+  const box = $('aulaBox'), p = aula.A.passos[i]; aula.i = i;
+  box.querySelector('.aula-fala').textContent = p.f;
+  box.querySelectorAll('.aula-prog i').forEach((e, k) => { e.className = k < i ? 'ja' : k === i ? 'aqui' : ''; });
+  box.querySelector('[data-vc]').hidden = !p.fim;
+}
+async function rodarAula(i) {
+  if (!aula) return;
+  const tk = ++aula.tk, A = aula.A;
+  for (let k = i; k < A.passos.length; k++) {
+    if (!aula || aula.tk !== tk) return;
+    mostrarPasso(k);
+    await falarAula(A.passos[k].f);
+    if (!aula || aula.tk !== tk) return;
+    if (A.passos[k].toca) {
+      novoCtx('playback');
+      const ag = agendar(aula.ex, aula.ex.bpm, { contagem: true, clique: true, modelo: true, volModelo: 0.18 });
+      cursor($('aulaSc'), aula.mapa, ag.ini, aula.ex.bpm);
+      await new Promise(ok => setTimeout(ok, (ag.fim - ctx.currentTime + 0.5) * 1000));
+      if (!aula || aula.tk !== tk) return;
+      parar();
+    }
+    await new Promise(ok => setTimeout(ok, 500));
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-aula],[data-aulas],[data-etapa]'); if (!b) return;
+  if (b.dataset.aula) abrirAula(b.dataset.aula);
+  else if (b.hasAttribute('data-aulas')) abrirListaAulas();
+  else if (b.dataset.etapa && window.abrirEtapaPlano) window.abrirEtapaPlano(b.dataset.etapa);
+});
+window.abrirAula = abrirAula;
 function escutaHTML() {
   const [nome, inst, foco] = ESCUTA[diaNum() % ESCUTA.length];
   return `<div class="escuta-dia">🎧 <b>Escuta do dia:</b> ${esc(nome)} <small>(${esc(inst)})</small><br><small>${esc(foco)}. Ouça 1 música inteira antes ou depois de estudar.</small>
@@ -3366,7 +3548,7 @@ function desenharArea(id, exTreino) {
   if (a.tipo === 'hino') return desenharHino(a, el);
   if (a.tipo === 'ouvido') return desenharOuvido(a, el);
   const ex = exTreino || gerarEx(a); exAtual[id] = ex;
-  el.innerHTML = `${exTreino ? `<div class="treino-bar"><span>${esc(exTreino._rotulo || '🎯 Treino do trecho (não conta nota)')}</span><button class="b b2 mini" data-volta>${exTreino._rotulo ? '↩ Voltar' : '↩ Exercício completo'}</button></div>` : `<p class="ref">${esc(a.ref)}</p>${nivelHTML(a)}`}<h3>${esc(ex.titulo)}</h3><p class="note">${esc(a.dica)}</p>${praqueHTML(ex.praque || a.praque)}
+  el.innerHTML = `${exTreino ? `<div class="treino-bar"><span>${esc(exTreino._rotulo || '🎯 Treino do trecho (não conta nota)')}</span><button class="b b2 mini" data-volta>${exTreino._rotulo ? '↩ Voltar' : '↩ Exercício completo'}</button></div>` : `<p class="ref">${esc(a.ref)}</p>${nivelHTML(a)}`}<h3>${esc(ex.titulo)}</h3><p class="note">${esc(a.dica)}</p>${praqueHTML(ex.praque || a.praque)}${botaoAula(a, ex)}
     <div class="score est-score" id="sc_${id}"></div>
     <div class="ao-vivo" hidden><div class="av-nota">—</div><div class="av-meio"><div class="av-barra"><i></i><b></b></div><div class="av-txt">Afinação ao vivo</div></div></div>
     <div class="legenda" hidden><span class="lg ok">certa</span><span class="lg am">desafinada / fora do tempo</span><span class="lg er">errada / faltou</span></div>
@@ -3422,7 +3604,7 @@ function desenharArea(id, exTreino) {
       g.onPitch = (midi, t) => {
         const el2 = t - ag.ini, n = ag.notas.find(x => el2 >= x.t && el2 < x.t + x.d);
         if (midi != null && n && Math.abs(midi - n.m) < 0.6) curva.push({ t: el2, c: (midi - n.m) * 100 });
-        const r = aoVivo(av, midi, n, ex.fifthsW);
+        const r = ex.bend ? aoVivoBend(av, midi, n, ag.notas, ex.fifthsW) : aoVivo(av, midi, n, ex.fifthsW);
         if (r) { estado = r; ult = t; } else if (t - ult > 0.3) estado = 'cur';
       };
       cursor(host, mapa, ag.ini, o.bpm, () => estado);
@@ -3859,9 +4041,9 @@ window.PLANO_ESTUDO = [
   { id: 'colin-v3-p3', livro: 'colin', nome: 'Vol. 3, pág. 3 (Seção 1-C e 2-A)', pag: 56, meta: 60, obs: 'Da rotina. Para quê: trocar de harmônico só com ar e lábio, sem apertar. Comece devagar, tudo ligado; se o som fechar, descanse o mesmo tempo que tocou.' },
   { id: 'douglas-prelim', livro: 'douglas', nome: 'Estudos preliminares', pag: 8, meta: 60, obs: 'Para quê: base da flexibilidade (ligaduras curtas entre harmônicos vizinhos). Ar constante; a embocadura acompanha sem pressionar o bocal.' },
   // ---- John B. Gage, Aquecimento & Guia Prático (o "Cage" da lista). PDF = pág. impressa − 4. O livro alterna ESCUTE / TOQUE com o MP3 (pasta no Drive). ----
-  { id: 'gage-15', livro: 'gage', nome: 'Pág. 15: Ligaduras (2ª parte)', pag: 11, meta: 60, obs: 'Da rotina, logo depois do aquecimento. Para quê: flexibilidade com o ar, sem língua. Ouça o modelo (ESCUTE) e repita (TOQUE); descanse no mínimo 5 minutos depois, como o livro pede.' },
-  { id: 'gage-10', livro: 'gage', nome: 'Pág. 10: Arpejos estendidos', pag: 6, meta: 60, obs: 'Para quê: arpejo longo num fôlego, piano e musical. Cada exercício numa respiração só; concentre-se em soar bonito, não em subir.' },
-  { id: 'gage-18-19', livro: 'gage', nome: 'Págs. 18–19: Arpejos em 2 oitavas e estudos de articulação', pag: 14, meta: 60, obs: 'Para quê: levar a flexibilidade para a extensão toda (2 oitavas) e depois aplicar a língua nos mesmos desenhos (pág. 19). ESCUTE e TOQUE com o MP3.' },
+  { id: 'gage-15', livro: 'gage', nome: 'Pág. 15: Ligaduras (2ª parte)', pag: 11, meta: 60, audio: ['07 LIgaduras.mp3'], obs: 'Da rotina, logo depois do aquecimento. Para quê: flexibilidade com o ar, sem língua. Ouça o modelo (ESCUTE) e repita (TOQUE); descanse no mínimo 5 minutos depois, como o livro pede.' },
+  { id: 'gage-10', livro: 'gage', nome: 'Pág. 10: Arpejos estendidos', pag: 6, meta: 60, audio: ['05 Arpegios extendidos.mp3'], obs: 'Para quê: arpejo longo num fôlego, piano e musical. Cada exercício numa respiração só; concentre-se em soar bonito, não em subir.' },
+  { id: 'gage-18-19', livro: 'gage', nome: 'Págs. 18–19: Arpejos em 2 oitavas e estudos de articulação', pag: 14, meta: 60, audio: ['09 Arpegios em duas oitavas.mp3', '10 Estudos sobre articulação.mp3'], obs: 'Para quê: levar a flexibilidade para a extensão toda (2 oitavas) e depois aplicar a língua nos mesmos desenhos (pág. 19). ESCUTE e TOQUE com o MP3.' },
   // ---- Linguagem jazz (no lugar do Snidero, com o que temos) ----
   { id: 'mintzer-1', livro: 'mintzer', nome: 'Estudo 1', pag: 4, meta: 80, obs: 'Para quê: frase de jazz (colcheias "swing", acentos nas notas do contratempo). Ouça a gravação do estudo antes, imite a pronúncia e só depois leia.' },
 ];
@@ -4000,14 +4182,59 @@ async function desenharPlano(livros) {
         return `<div class="pl-item ${s.feito ? 'feito' : ''} ${t === prox ? 'prox' : ''}">
           <button class="pl-ck" data-t="${esc(t.id)}">${s.feito ? '✅' : t === prox ? '▶️' : '⬜'}</button>
           <span class="pl-nm">${esc(t.nome)}${t.pag ? ` <small>· pág. ${t.pag}</small>` : ''}${t.meta ? ` <small>· meta ♩=${t.meta}${s.bpm ? ` (você: ${s.bpm})` : ''}</small>` : ''}${t.obs ? `<br><small>${esc(t.obs)}</small>` : ''}</span>
-          ${t.pag && tem.has(lv) ? `<button class="b b2 mini pl-abrir" data-t="${esc(t.id)}">Abrir</button>` : ''}</div>`;
+          ${t.pag && tem.has(lv) ? `<button class="b b2 mini pl-abrir" data-t="${esc(t.id)}">Abrir</button>` : ''}</div>${(t.audio || []).length ? `<div class="pl-audios">${t.audio.map((a, k) => `<button class="b b2 mini pl-audio" data-t="${esc(t.id)}" data-k="${k}">🎧 ${esc(a.replace(/^\d+\s*/, '').replace(/\.mp3$/i, ''))}</button>`).join('')}</div>` : ''}`;
       }).join('') + '</div>';
   }).join('');
   box.querySelectorAll('.pl-ck').forEach(b => b.onclick = () => { const t = PLANO.find(x => x.id === b.dataset.t), s = estadoT(t); s.feito = !s.feito; progPlano[t.id] = s; salvarPlano(); desenharPlano(livros); });
+  box.querySelectorAll('.pl-audio').forEach(b => b.onclick = () => tocarAudioPlano(PLANO.find(x => x.id === b.dataset.t), +b.dataset.k, b));
   box.querySelectorAll('.pl-abrir').forEach(b => b.onclick = () => {
     if (window.estudoAquecido && !window.estudoAquecido() && confirm('Você ainda não aqueceu hoje. O aquecimento vem antes de qualquer estudo.\n\nIr para o aquecimento agora?')) return window.irAquecimento();
     const t = PLANO.find(x => x.id === b.dataset.t); const l = livros.find(x => x.livro === t.livro);
     if (l) abrirLeitor(l.id, t.pag, t); else if (doAcervo[t.livro]) abrirAcervoTarefa(doAcervo[t.livro].id, t.pag, t); });
+}
+// Abre uma etapa do plano pelo id (usado pelo "Arban de hoje" no Estudo)
+async function abrirEtapaPlano(tid) {
+  const t = PLANO.find(x => x.id === tid); if (!t) return;
+  if (window.estudoAquecido && !window.estudoAquecido() && confirm('Você ainda não aqueceu hoje. O aquecimento vem antes de qualquer estudo.\n\nIr para o aquecimento agora?')) return window.irAquecimento();
+  let livros = []; try { livros = await idbAll('livros'); } catch (e) {}
+  const l = livros.find(x => x.livro === t.livro); if (l) return abrirLeitor(l.id, t.pag, t);
+  const cat = LIVROS.find(c => c.id === t.livro) || {};
+  try { if (!AC.meta.length) AC.meta = await idbAll('acervo'); } catch (e) {}
+  const m = cat.arq && AC.meta.find(x => x.tipo === 'pdf' && cat.arq.test(x.nome || x.titulo || ''));
+  if (m) return abrirAcervoTarefa(m.id, t.pag, t);
+  toastB(`Falta o PDF "${cat.dica || cat.nome || t.livro}". Ele está no Drive: sincronize no Acervo ou adicione na biblioteca.`);
+}
+window.abrirEtapaPlano = abrirEtapaPlano;
+// MP3 do método (ex.: Gage, ESCUTE/TOQUE): busca no Drive pelo nome com o login do Google e guarda no aparelho
+const AUDIO_URL = {};
+async function audioDrive(nome) {
+  if (AUDIO_URL[nome]) return AUDIO_URL[nome];
+  const chave = './audio-metodo/' + encodeURIComponent(nome);
+  try { const c = await caches.open('tp_audio'); const r = await c.match(chave); if (r) return (AUDIO_URL[nome] = URL.createObjectURL(await r.blob())); } catch (e) {}
+  const tok = nvToken(); if (!tok) throw new Error('login');
+  const q = new URLSearchParams({ q: `name='${nome.replace(/'/g, "\\'")}' and trashed=false`, fields: 'files(id,resourceKey)', pageSize: '5', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' });
+  const l = await nvApi('https://www.googleapis.com/drive/v3/files?' + q);
+  const f = l.files && l.files[0]; if (!f) throw new Error('não achei no Drive');
+  const h = { Authorization: 'Bearer ' + tok }; if (f.resourceKey) h['X-Goog-Drive-Resource-Keys'] = f.id + '/' + f.resourceKey;
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&supportsAllDrives=true`, { headers: h });
+  if (r.status === 401) { try { localStorage.removeItem('tp_gtok'); } catch (e) {} throw new Error('login'); }
+  if (!r.ok) throw new Error('http ' + r.status);
+  const blob = await r.blob();
+  try { const c = await caches.open('tp_audio'); await c.put(chave, new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } })); } catch (e) {}
+  return (AUDIO_URL[nome] = URL.createObjectURL(blob));
+}
+async function tocarAudioPlano(t, k, b) {
+  if (!t || !t.audio) return;
+  const nome = t.audio[k], item = b.closest('.pl-audios');
+  let au = item.querySelector('audio');
+  const txt = b.textContent; b.textContent = '⏳ Baixando…'; b.disabled = true;
+  try {
+    const url = await audioDrive(nome);
+    if (!au) { au = document.createElement('audio'); au.controls = true; au.className = 'pl-player'; item.appendChild(au); }
+    au.src = url; au.play().catch(() => {});
+  } catch (e) {
+    toastB(e.message === 'login' ? 'Para ouvir o MP3, entre com o Google na faixa ☁️ (aba Culto).' : 'Não consegui baixar o MP3: ' + e.message);
+  } finally { b.textContent = txt; b.disabled = false; }
 }
 // Etapa do plano aberta a partir de um PDF do Acervo (mesmas anotações do Acervo)
 async function abrirAcervoTarefa(id, pag, tarefa) {
