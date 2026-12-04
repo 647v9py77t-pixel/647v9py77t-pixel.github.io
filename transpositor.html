@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261204124052';</script>
+<script>window.APP_VERSAO = '20261204130038';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -1331,8 +1331,22 @@ function cifraParaTrompete(texto, semis, modo) {
     }
     return out;
   });
-  if (vistos.size) linhas.push('', '🎺 Notas de cada acorde no trompete (para arpejos e preenchimentos):', ...[...vistos].map(([k, v]) => '  ' + k.padEnd(7) + ' ' + v));
+  if (vistos.size) linhas.push('', '🎺 Notas de cada acorde no trompete (para arpejos e preenchimentos):', ...escalaDoLouvor(tomW, vistos), ...[...vistos].map(([k, v]) => '  ' + k.padEnd(7) + ' ' + v));
   return { texto: linhas.join('\n'), de: tom, para: tomW };
+}
+// Escala do louvor no tom do trompete (as notas "de casa" para tocar e improvisar), a pentatônica (a mais segura)
+// e as notas de fora da escala que os próprios acordes da cifra pedem (ex.: A# do F#7). Linhas "§ título: notas".
+function escalaDoLouvor(tomW, vistos) {
+  const menor = /m$/.test(tomW), t = tomW.replace(/m$/, ''), tp = pcOf(t), li = LETRAS.indexOf(t[0]);
+  const INT = menor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11], PENTA = menor ? [0, 2, 3, 4, 6] : [0, 1, 2, 4, 5];   // graus da escala
+  const esc = INT.map((iv, g) => nomePorLetra(tp + iv, li + g) || nm(tp + iv, usaBemol(tomW)));
+  const naEscala = new Set(INT.map(iv => mod(tp + iv, 12))), fora = new Map();
+  for (const [ac, arp] of vistos) for (const n of arp.split('-')) { const p = pcOf(n); if (!naEscala.has(p)) { if (!fora.has(n)) fora.set(n, []); if (!fora.get(n).includes(ac)) fora.get(n).push(ac); } }
+  const nomeTom = { C: 'Dó', D: 'Ré', E: 'Mi', F: 'Fá', G: 'Sol', A: 'Lá', B: 'Si' }[t[0]] + (t[1] === '#' ? '♯' : t[1] === 'b' ? '♭' : '');
+  const out = [`§ Escala do louvor · ${nomeTom} ${menor ? 'menor' : 'maior'}: ${esc.join(' ')}`,
+    `§ Pentatônica · a mais segura: ${PENTA.map(g => esc[g]).join(' ')}`];
+  if (fora.size) out.push(`§ Notas de fora (dos acordes): ${[...fora].map(([n, acs]) => `${n} (${acs.join(', ')})`).join(' · ')}`);
+  return out;
 }
 
 // ---------- Áudio: detecção de altura (YIN) e segmentação ----------
@@ -4590,7 +4604,7 @@ function paginarTexto(titulo, texto, sub) {
   let linhas = String(texto || '').replace(/\t/g, '    ').split(/\r?\n/), lado = null;
   // cifra convertida para trompete: a legenda dos acordes vai para a coluna da direita (em todas as páginas)
   const iM = linhas.findIndex(l => l.startsWith(MARCA_LADO));
-  if (iM >= 0) { lado = linhas.slice(iM + 1).map(l => l.trim()).filter(Boolean).map(l => l.split(/\s+/)); linhas = linhas.slice(0, iM); while (linhas.length && !linhas[linhas.length - 1].trim()) linhas.pop(); }
+  if (iM >= 0) { lado = linhas.slice(iM + 1).map(l => l.trim()).filter(Boolean).map(l => l.startsWith('§') ? { esc: true, t: l.slice(1).split(':')[0].trim(), n: l.slice(l.indexOf(':') + 1).trim() } : l.split(/\s+/)); linhas = linhas.slice(0, iM); while (linhas.length && !linhas[linhas.length - 1].trim()) linhas.pop(); }
   const larg = lado ? 600 : 900;
   const maxC = Math.max(20, ...linhas.map(l => l.length));
   let fs = Math.max(lado ? 14 : 17, Math.min(30, larg / (maxC * 0.6)));
@@ -4624,14 +4638,25 @@ function desenharTexto(g, pg, W, H) {
   });
   if (pg.lado) {
     // coluna dos arpejos/preenchimentos: acorde (como o trompete lê) em azul e as notas embaixo
-    const x = 680, w = 280, passo = Math.max(30, Math.min(62, (1414 - 60 - y - 80) / pg.lado.length)), f = passo / 62; let yy = y;
+    // altura de cada item em "passos": acorde = 1; escala = 1,1 + 0,39 por linha a mais (quebra em ~21 letras)
+    const linhasEsc = it => { const ps = it.n.split(' · '), ws = ps.length > 1 ? ps : it.n.split(' '); let n = 1, l = ''; for (const p of ws) { const t2 = l ? l + ' · ' + p : p; if (t2.length > 21 && l) { n++; l = p; } else l = t2; } return n; };
+    const unid = pg.lado.reduce((s, it) => s + (it.esc ? 1.1 + 0.39 * (linhasEsc(it) - 1) : 1), 0);
+    const x = 680, w = 280, passo = Math.max(30, Math.min(62, (1414 - 60 - y - 80) / unid)), f = passo / 62; let yy = y;
     g.fillStyle = '#f3f6fb'; g.strokeStyle = '#c9d5ea'; g.lineWidth = 2 * k;
-    const alt = 70 + pg.lado.length * passo;
+    const alt = 80 + unid * passo;
     g.fillRect(x * k, (yy - 10) * k, w * k, alt * k); g.strokeRect(x * k, (yy - 10) * k, w * k, alt * k);
     g.fillStyle = '#111'; g.font = `700 ${21 * k}px -apple-system,Segoe UI,sans-serif`;
     g.fillText('🎺 Arpejos e', (x + 14) * k, (yy + 20) * k); g.fillText('preenchimentos', (x + 14) * k, (yy + 46) * k);
     yy += 70;
-    pg.lado.forEach(([ac, ns]) => {
+    pg.lado.forEach(it => {
+      if (it.esc) {   // escala / pentatônica / notas de fora: título pequeno e as notas em destaque (quebra se for comprida)
+        g.fillStyle = '#333'; g.font = `600 ${16 * f * k}px -apple-system,Segoe UI,sans-serif`; g.fillText(it.t, (x + 14) * k, (yy + 18 * f) * k);
+        g.fillStyle = '#0f5132'; g.font = `700 ${19 * f * k}px ui-monospace,Menlo,Consolas,monospace`;
+        const ps = it.n.split(' · '); let lin = '', yl = yy + 44 * f;
+        for (const p of ps.length > 1 ? ps : it.n.split(' ')) { const tent = lin ? lin + (ps.length > 1 ? ' · ' : ' ') + p : p; if (tent.length > 21 && lin) { g.fillText(lin, (x + 14) * k, yl * k); lin = p; yl += 24 * f; } else lin = tent; }
+        g.fillText(lin, (x + 14) * k, yl * k); yy = yl + 24 * f; return;
+      }
+      const [ac, ns] = it;
       g.fillStyle = '#1d4ed8'; g.font = `700 ${24 * f * k}px ui-monospace,Menlo,Consolas,monospace`; g.fillText(ac, (x + 14) * k, (yy + 20 * f) * k);
       g.fillStyle = '#222'; g.font = `500 ${21 * f * k}px ui-monospace,Menlo,Consolas,monospace`; g.fillText((ns || '').replace(/-/g, ' · '), (x + 14) * k, (yy + 48 * f) * k);
       yy += passo;
