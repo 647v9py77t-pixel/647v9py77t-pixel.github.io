@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261203150324';</script>
+<script>window.APP_VERSAO = '20261204123024';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -541,6 +541,14 @@ body.aula-aberta{overflow:hidden}
 .espaco-tab td:nth-child(2),.espaco-tab td:nth-child(3){text-align:right;white-space:nowrap;color:var(--sub)}
 .espaco-tab tr.tot td{font-weight:700;color:var(--txt)}
 .espaco .b{margin:4px 4px 0 0}
+#auPlayer { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 60; background: var(--card, #fff); border: 1px solid var(--borda); border-radius: 12px; padding: 8px 10px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+#auPlayer .au-top { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+#auPlayer .au-top b { flex: 1; font-size: .9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#auPlayer audio { width: 100%; }
+.ct-audio { flex-wrap: wrap; align-items: center; gap: 4px; }
+.ct-audio-t { flex: 1 1 100%; font-size: .92em; }.l-conv{width:auto!important;padding:0 10px;font-size:.85em;white-space:nowrap}
+.off-painel{flex-basis:100%;margin-top:6px;padding:8px 10px;border:1px solid var(--borda);border-radius:10px;background:var(--card)}
+.off-g{display:block;margin:4px 0}
 </style>
 </head>
 <body>
@@ -740,7 +748,7 @@ Aquilo que fui não sou mais,"></textarea>
     <div id="cifraRes" hidden>
       <p id="cifraInfo" style="font-weight:600;margin:12px 0 0"></p>
       <pre id="cifraOut"></pre>
-      <div class="btns"><button class="b b2" id="btnCopyCifra">Copiar</button><button class="b" id="btnCifraCulto">➕ Mandar para o Culto</button><button class="b b2" id="btnGuia">🎯 Notas-guia (preenchimento)</button></div>
+      <div class="btns"><button class="b b2" id="btnCopyCifra">Copiar</button><button class="b" id="btnCifraCulto">➕ Mandar para o Culto</button><button class="b b2" id="btnGuia">🎯 Notas-guia (preenchimento)</button><button class="b b2" id="btnCifraTromp">🎺 Converter para trompete</button></div>
       <div id="cifraGuia" hidden></div>
     </div>
   </section>
@@ -772,7 +780,7 @@ Aquilo que fui não sou mais,"></textarea>
     <button class="l-bt" id="lFechar">✕</button>
     <div class="l-tit" id="lTitulo"></div>
     <button class="l-bt" id="lAnt">‹</button><button class="l-bt l-pag" id="lPag">1/1</button><button class="l-bt" id="lProx">›</button>
-    <button class="l-bt" id="lEditar" title="Anotar">✏️</button>
+    <button class="l-bt l-conv" id="lConv" hidden>🎺 Converter</button><button class="l-bt" id="lEditar" title="Anotar">✏️</button>
   </div>
   <div class="l-ferr">
     <button data-f="mao" title="Navegar">✋</button><button data-f="caneta" title="Caneta">✏️</button><button data-f="marca" title="Marca-texto">🖍️</button><button data-f="texto" title="Texto">🔤</button><button data-f="borracha" title="Borracha">🧽</button>
@@ -1099,7 +1107,7 @@ const TOM_MENOR = ['Cm', 'C#m', 'Dm', 'D#m', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am
 const FLAT_KEYS = new Set(['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb']);
 const pcOf = n => mod(PCN[n[0]] + (n.slice(1).split('#').length - 1) - (n.slice(1).split('b').length - 1), 12);
 const CHORD_RE = /^([A-G][#b]?)([^/\s]*)(?:\/([A-G][#b]?))?$/;
-const EXTRA_RE = /^(\||\(|\)|-|x\d+|\d+x|N\.?C\.?|%)$/;
+const EXTRA_RE = /^(\||\(|\)|-|\(?x?\d+x?\)?|N\.?C\.?|%)$/i;
 
 function tomDestino(tom, st) { const menor = tom.endsWith('m'); const p = mod(pcOf(tom.replace(/m$/, '')) + st, 12); return menor ? TOM_MENOR[p] : TOM_MAIOR[p]; }
 function usaBemol(tom) { const maior = tom.endsWith('m') ? TOM_MAIOR[mod(pcOf(tom.slice(0, -1)) + 3, 12)] : tom; return FLAT_KEYS.has(maior); }
@@ -1265,6 +1273,57 @@ function notasGuia(texto, semis) {
     if (linha.length) out.push(linha);
   }
   return out;
+}
+// Cifra de acordes → cifra para trompete: no lugar de cada acorde, a nota (ou as notas) que o trompete pode tocar,
+// já escritas para o instrumento (semis = Si♭: +2), na mesma posição em cima da letra.
+// modo 'guia': uma nota por acorde (3ª ou 7ª, a mais perto da anterior; sus = 4ª); 'arpejo': as notas do acorde (F#-A-C#).
+// Linhas "Introdução: D, A/C#, …" também viram notas; "Tonalidade: D" ganha o tom do trompete.
+// sufixo de acorde de verdade (m, 7, maj7, sus4, dim, add9, (9), 7(b9), º, +): "Coro" e "Final" não são acordes
+const SUF_ACORDE = /^(?:m(?!aj)|maj|M|min|dim|aug|sus|add|º|°|ø|[+\-()#b0-9])*$/;
+// parênteses colados no acorde ('(A', 'E)') não atrapalham
+const semPar = t => t.replace(/^\((?=[A-G])/, '').replace(/(^[^(]*)\)$/, '$1');
+const ehAcorde = t => { const m = semPar(t).match(CHORD_RE); return !!m && SUF_ACORDE.test(m[2] || ''); };
+const linhaAcordes = l => { const t = l.trim().split(/\s+/).filter(Boolean); return t.length > 0 && t.every(x => EXTRA_RE.test(x) || ehAcorde(x)) && t.some(x => ehAcorde(x)) && !isNoteLineStrict(l); };
+// nome da nota pela letra (terça de A = C#, não Db): letra = índice em CDEFGAB; cai no nome comum se precisar de dobrado
+const LETRAS = 'CDEFGAB';
+function nomePorLetra(pc, letra) { const L = LETRAS[mod(letra, 7)], d = mod(pc - PCN[L] + 6, 12) - 6; const r = d === 0 ? L : d === 1 ? L + '#' : d === -1 ? L + 'b' : null; return /^(B#|E#|Cb|Fb)$/.test(r) ? null : r; }   // B#, E#, Cb, Fb confundem: usa o nome comum
+function cifraParaTrompete(texto, semis, modo) {
+  const tom = guessTomAcordes(texto), tomW = tomDestino(tom, semis), bem = usaBemol(tomW);
+  let prev = 69; const vistos = new Map();   // acorde → notas (legenda no fim)
+  const notas = (tok, so) => {
+    if (!ehAcorde(tok)) return null; const mm = semPar(tok).match(CHORD_RE);
+    const root = pcOf(mm[1]), q = mm[2] || '';
+    const dim = /dim|º|°|ø|m7b5/.test(q), menor = dim || /^m(?!aj)/.test(q), sus = /sus/.test(q);
+    const terca = root + (sus ? 5 : menor ? 3 : 4), quinta = root + (dim ? 6 : /aug|#5|(^|[^79])\+/.test(q) ? 8 : 7);
+    const set = /maj7|7M|7\+|M7/.test(q) ? root + 11 : /(dim|º|°)7/.test(q) ? root + 9 : /7/.test(q) || (/11|13/.test(q) && !/add/.test(q)) ? root + 10 : null;
+    const rW = nm(root + semis, bem), li = LETRAS.indexOf(rW[0]);
+    const nomeDe = (p, passos) => nomePorLetra(p + semis, li + passos) || nm(p + semis, bem);
+    const graus = [[root, 0], [terca, sus ? 3 : 2], [quinta, 4]].concat(set != null ? [[set, 6]] : []);
+    const arp = graus.map(([p, g]) => nomeDe(p, g)).join('-');
+    const nomeW = rW + q; if (!vistos.has(nomeW)) vistos.set(nomeW, arp);
+    if (modo === 'arpejo' || so) return arp;
+    let best = null;
+    let bestG = 2;
+    for (const [c, g] of [[terca, sus ? 3 : 2]].concat(set != null ? [[set, 6]] : [])) for (let o = 4; o <= 6; o++) { const w = mod(c + semis, 12) + 12 * o; if (w < 60 || w > 77) continue; if (best == null || Math.abs(w - prev) < Math.abs(best - prev)) { best = w; bestG = g; } }
+    prev = best; return nomePorLetra(best, li + bestG) || nm(best, bem);
+  };
+  const linhas = String(texto).split(/\r?\n/).map(l => {
+    if (/^\s*(tonalidade|tom)\s*:/i.test(l)) return l.replace(/((?:Tonalidade|Tom)\s*:\s*)([A-G][#b]?m?)(?![\w#])/i, (_, a, t) => `${a}${t}  →  trompete em Si♭: ${tomDestino(t, semis)}`);
+    const intro = l.match(/^(\s*(?:introdu[çc][ãa]o|intro|final|solo|ponte|interl[úu]dio|passagem)\s*:?\s*)(.*)$/i);
+    if (intro && /[A-G]/.test(intro[2]) && intro[2].split(/[\s,;|–-]+/).filter(Boolean).every(t => ehAcorde(t) || EXTRA_RE.test(t)))
+      return intro[1] + intro[2].replace(/[A-G][#b]?[^\s,;|/]*(?:\/[A-G][#b]?)?/g, t => notas(t) || t);
+    if (!linhaAcordes(l)) return l;
+    let out = ''; const re = /\S+/g; let m;
+    while ((m = re.exec(l))) {
+      const pre = /^\((?=[A-G])/.test(m[0]) ? '(' : '', pos = /^[^(]*\)$/.test(m[0]) ? ')' : '';
+      const novo = ehAcorde(m[0]) ? (n => n ? pre + n + pos : m[0])(notas(m[0])) : m[0];
+      const col = Math.max(m.index, out ? out.length + 1 : 0);
+      out += ' '.repeat(col - out.length) + novo;
+    }
+    return out;
+  });
+  if (vistos.size) linhas.push('', '🎺 Notas de cada acorde no trompete (para arpejos e preenchimentos):', ...[...vistos].map(([k, v]) => '  ' + k.padEnd(7) + ' ' + v));
+  return { texto: linhas.join('\n'), de: tom, para: tomW };
 }
 
 // ---------- Áudio: detecção de altura (YIN) e segmentação ----------
@@ -1473,7 +1532,7 @@ function quantize(notes, bpm, grid, t0) {
   return flat;
 }
 
-if (typeof module !== 'undefined') module.exports = { lerMidi, melodiaDoMidi, exercicioDoHino, notasGuia, surdinaOn, yin, avaliar, detectTempo, fifthsOfName, INSTR, spell, letterName, detectKey, toMeasures, writtenView, shiftToTarget, toABC, toLetters, parseMusicXML, toMusicXML, lettersToModel, transporTexto, guessTomAcordes, guessTomNotas, analyzeAudio, quantize, keyName, MAJ_NAME, transposeFifths, barUnitsOf, flatten, isNoteLine };
+if (typeof module !== 'undefined') module.exports = { cifraParaTrompete, lerMidi, melodiaDoMidi, exercicioDoHino, notasGuia, surdinaOn, yin, avaliar, detectTempo, fifthsOfName, INSTR, spell, letterName, detectKey, toMeasures, writtenView, shiftToTarget, toABC, toLetters, parseMusicXML, toMusicXML, lettersToModel, transporTexto, guessTomAcordes, guessTomNotas, analyzeAudio, quantize, keyName, MAJ_NAME, transposeFifths, barUnitsOf, flatten, isNoteLine };
 </script>
 <script>// ===== Exercícios de estudo diário (trompete em Si♭) =====
 // Tudo em altura ESCRITA para trompete (w = MIDI escrito; som real = w - 2).
@@ -2560,6 +2619,11 @@ async function openAudio(file) {
     analyze(data, sr, null, 'Arquivo: ' + file.name, $('autoBpm').checked);
   } catch (e) { status('Não consegui ler esse arquivo de áudio/vídeo.'); }
 }
+// Áudio da nuvem (player do Culto) → Transpor › Gravar: vira partitura e cifra de notas (melhor com a faixa Melodia)
+window.audioParaPartitura = async (blob, nome) => {
+  tab('gravar'); $('titulo').value = nome;
+  await openAudio(new File([blob], nome + '.mp3', { type: 'audio/mpeg' }));
+};
 
 // ---------- Partitura (MusicXML) ----------
 async function openScore(file) {
@@ -2648,6 +2712,13 @@ window.addEventListener('DOMContentLoaded', () => {
   $('scoreFile').onchange = e => openScore(e.target.files[0]);
   $('btnTransp').onclick = transporCifra;
   if ($('btnGuia')) $('btnGuia').onclick = mostrarNotasGuia;
+  // cifra de acordes colada → abre no leitor com as notas do trompete em cima da letra e os arpejos ao lado
+  if ($('btnCifraTromp')) $('btnCifraTromp').onclick = () => {
+    const t = $('cifraTxt').value; if (!t.trim()) { toast('Cole uma cifra de acordes primeiro.'); return; }
+    // reconhece sozinho as linhas de acordes (não depende do botão Acordes/Notas)
+    if (!t.split(/\r?\n/).some(l => linhaAcordes(l))) { toast('Não achei linhas de acordes nessa cifra (a conversão é para cifra de acordes).'); return; }
+    window.abrirCifraTrompete(($('cifraTitulo') && $('cifraTitulo').value.trim()) || (t.split(/\r?\n/).find(l => l.trim() && !/^\s*(tom|tonalidade|intro\w*)\s*:/i.test(l) && !linhaAcordes(l)) || 'Cifra').trim().slice(0, 60), t);
+  };
   $('btnCifraPart').onclick = cifraParaPartitura;
   $('btnCopyCifra').onclick = () => copy('cifraOut');
   $('btnCopyLetras').onclick = () => copy('letras');
@@ -3063,7 +3134,7 @@ const nomeTom = fW => { const n = MAJ_NAME[fW] || 'C'; return TOM_PT[n[0]] + (n[
 async function baixarMidi(n) {
   const chave = 'https://midi.transpositor/' + n.i;
   try { const c = await caches.open('tp_midi'); const r = await c.match(chave); if (r) return await r.arrayBuffer(); } catch (e) {}
-  const buf = await window.nuvem.baixar(n.i);
+  const buf = await window.nuvem.baixar(n.i, n.k);
   try { const c = await caches.open('tp_midi'); await c.put(chave, new Response(buf.slice(0))); } catch (e) {}
   return buf;
 }
@@ -4278,6 +4349,7 @@ function mostrarLeitor(titulo, culto) {
   if (L.culto && typeof keepAwake === 'function') keepAwake(true);
   $('leitor').hidden = false; document.body.classList.add('leitor-aberto');
   $('lTitulo').textContent = titulo;
+  L.origem = null; L.conv = null; if ($('lConv')) $('lConv').hidden = true;
   $('lPaginas').innerHTML = '<p class="note" style="color:#ccc;text-align:center;margin-top:40px">Abrindo…</p>';
 }
 function abrirFontes(fontes, docs, pag, tarefa) {
@@ -4376,19 +4448,91 @@ async function desenharFonte(src, W) {
   return cv;
 }
 
+// ---------- Cifra de acordes → cifra para trompete (duas colunas: louvor à esquerda, arpejos ao lado) ----------
+// O texto convertido (core.js cifraParaTrompete) termina com a legenda depois da linha MARCA_LADO; paginarTexto
+// separa essa parte e desenha numa coluna à direita, repetida em todas as páginas.
+const MARCA_LADO = '🎺 Notas de cada acorde no trompete';
+// Texto de uma página de PDF mantendo as colunas (acordes em cima da sílaba certa): agrupa por linha (y) e
+// põe cada pedaço na coluna x / largura média de um caractere.
+async function textoComLayout(page) {
+  const tc = await page.getTextContent();
+  const its = tc.items.filter(i => i.str && i.str.trim()).map(i => ({ s: i.str, x: i.transform[4], y: i.transform[5], w: i.width, h: Math.hypot(i.transform[2], i.transform[3]) || 10 }));
+  if (!its.length) return '';
+  const lc = its.map(i => i.w / i.s.length).filter(v => v > 0).sort((a, b) => a - b), cw = lc[lc.length >> 1] || 5;
+  const x0 = Math.min(...its.map(i => i.x));
+  // letra pequena (o "7" sobrescrito de Em7, o "sus" de Asus) entra na linha normal mais perto, não vira linha própria
+  const hs = its.map(i => i.h).sort((a, b) => a - b), hMed = hs[hs.length >> 1];
+  const normais = its.filter(i => i.h >= hMed * 0.8), peq = its.filter(i => i.h < hMed * 0.8);
+  normais.sort((a, b) => b.y - a.y || a.x - b.x);
+  const linhas = [];
+  for (const it of normais) { const l = linhas[linhas.length - 1]; if (l && Math.abs(l.y - it.y) < Math.min(l.h, it.h) * 0.45) l.its.push(it); else linhas.push({ y: it.y, h: it.h, its: [it] }); }
+  for (const it of peq) {
+    let m = null; for (const l of linhas) if (!m || Math.abs(l.y - it.y) < Math.abs(m.y - it.y)) m = l;
+    if (m && Math.abs(m.y - it.y) < hMed * 0.9) m.its.push(it); else linhas.push({ y: it.y, h: it.h, its: [it] });
+  }
+  linhas.sort((a, b) => b.y - a.y);
+  const out = []; let yAnt = null, hAnt = 10;
+  for (const l of linhas) {
+    if (yAnt != null && yAnt - l.y > hAnt * 2.6) out.push('');   // espaço grande = linha em branco (separa estrofes)
+    let s = '', fimX = -1e9;
+    l.its.sort((a, b) => a.x - b.x).forEach(it => {
+      if (it.x - fimX < cw * 0.3 && s) s += it.s;
+      else { const col = Math.max(Math.round((it.x - x0) / cw), s ? s.length + 1 : 0); s += ' '.repeat(col - s.length) + it.s; }
+      fimX = it.x + it.w;
+    });
+    out.push(s.replace(/\s+$/, '')); yAnt = l.y; hAnt = l.h;
+  }
+  return out.join('\n');
+}
+const temAcordes = t => String(t).split(/\r?\n/).filter(l => isChordLine(l)).length >= 2;
+// Abre a cifra convertida no leitor; o botão do topo vira "💾 Guardar"
+function abrirCifraTrompete(titulo, texto) {
+  const r = cifraParaTrompete(texto, 2, 'guia'), tit = titulo.replace(/\s*\(trompete\)$/, '') + ' (trompete)';
+  mostrarLeitor(tit, L.culto);
+  abrirFontes(paginarTexto(tit, r.texto, `Notas para trompete em Si♭ · tom do trompete: ${r.para}`).map((pg, k) => ({ tipo: 'texto', pg, chave: 'conv:' + normal(tit) + ':' + k })), [], 1, null);
+  L.conv = { titulo: tit, texto: r.texto };
+  const b = $('lConv'); b.hidden = false; b.textContent = '💾 Guardar'; b.title = 'Guardar no acervo e na Lista de hoje';
+}
+// Botão 🎺 do leitor: converte a cifra aberta (texto, ou o PDF: até 3 páginas inteiro, senão a página atual)
+async function converterAberto() {
+  if (L.conv) { const c = L.conv; await mandarParaCulto({ titulo: c.titulo, texto: c.texto }); $('lConv').hidden = true; return; }
+  const o = L.origem; if (!o) return;
+  let texto = '';
+  if (o.texto != null) texto = o.texto;
+  else {
+    const doc = L.docs[0]; if (!doc) return;
+    const pags = doc.numPages <= 3 ? [...Array(doc.numPages).keys()].map(i => i + 1) : [L.fontes[L.pag - 1].n];
+    for (const n of pags) texto += (texto ? '\n\n' : '') + await textoComLayout(await doc.getPage(n));
+  }
+  if (!temAcordes(texto)) { toastB('Não achei linhas de acordes aqui. Se o PDF for imagem escaneada, não dá para converter; partitura também não precisa.'); return; }
+  abrirCifraTrompete(o.titulo, texto);
+}
+// Depois de abrir algo no leitor: mostra 🎺 se parece cifra de acordes
+function prepararConversao(origem) {
+  L.origem = origem; L.conv = null;
+  const b = $('lConv'); if (!b) return;
+  b.textContent = '🎺 Converter'; b.title = 'Converter a cifra de acordes em notas para trompete';
+  b.hidden = !(origem && (origem.texto != null ? temAcordes(origem.texto) && !origem.texto.includes(MARCA_LADO) : /cifra|cifrad/i.test(origem.nome || '')));
+}
+window.abrirCifraTrompete = abrirCifraTrompete;
+
 // ---------- Páginas de texto (cifras e sumário) em formato A4 ----------
 // Página virtual de 1000 × 1414 unidades; a fonte é monoespaçada para manter os acordes alinhados com a letra.
 function paginarTexto(titulo, texto, sub) {
-  let linhas = String(texto || '').replace(/\t/g, '    ').split(/\r?\n/);
+  let linhas = String(texto || '').replace(/\t/g, '    ').split(/\r?\n/), lado = null;
+  // cifra convertida para trompete: a legenda dos acordes vai para a coluna da direita (em todas as páginas)
+  const iM = linhas.findIndex(l => l.startsWith(MARCA_LADO));
+  if (iM >= 0) { lado = linhas.slice(iM + 1).map(l => l.trim()).filter(Boolean).map(l => l.split(/\s+/)); linhas = linhas.slice(0, iM); while (linhas.length && !linhas[linhas.length - 1].trim()) linhas.pop(); }
+  const larg = lado ? 600 : 900;
   const maxC = Math.max(20, ...linhas.map(l => l.length));
-  let fs = Math.max(17, Math.min(30, 900 / (maxC * 0.6)));
-  const cab = Math.floor(900 / (fs * 0.6));
+  let fs = Math.max(lado ? 14 : 17, Math.min(30, larg / (maxC * 0.6)));
+  const cab = Math.floor(larg / (fs * 0.6));
   linhas = linhas.flatMap(l => { const out = []; while (l.length > cab) { out.push(l.slice(0, cab)); l = l.slice(cab); } out.push(l); return out; });
   const lh = fs * 1.38, util1 = 1414 - 70 - 130 - 50, util = 1414 - 70 - 50;
   const pags = []; let i = 0, prim = true;
   while (i < linhas.length || prim) {
     const cabem = Math.floor((prim ? util1 : util) / lh);
-    pags.push({ titulo: prim ? titulo : null, sub: prim ? sub : null, cont: !prim ? titulo : null, linhas: linhas.slice(i, i + cabem), fs });
+    pags.push({ titulo: prim ? titulo : null, sub: prim ? sub : null, cont: !prim ? titulo : null, linhas: linhas.slice(i, i + cabem), fs, lado });
     i += cabem; prim = false;
   }
   return pags;
@@ -4406,10 +4550,25 @@ function desenharTexto(g, pg, W, H) {
   const lh = pg.fs * 1.38;
   pg.linhas.forEach((l, i) => {
     // linha de acordes em azul (só acordes/barras), letra em preto
-    const acordes = /\S/.test(l) && l.trim().split(/\s+/).every(t => /^[A-G][#b]?[^\s/]*(\/[A-G][#b]?)?$|^\|$|^\(|\)$/.test(t));
+    const acordes = /\S/.test(l) && (typeof linhaAcordes === 'function' ? linhaAcordes(l) : l.trim().split(/\s+/).every(t => /^[A-G][#b]?[^\s/]*(\/[A-G][#b]?)?$|^\|$|^\(|\)$/.test(t)));
     g.fillStyle = acordes ? '#1d4ed8' : '#111';
     g.fillText(l, 50 * k, (y + pg.fs + i * lh) * k);
   });
+  if (pg.lado) {
+    // coluna dos arpejos/preenchimentos: acorde (como o trompete lê) em azul e as notas embaixo
+    const x = 680, w = 280, passo = Math.max(30, Math.min(62, (1414 - 60 - y - 80) / pg.lado.length)), f = passo / 62; let yy = y;
+    g.fillStyle = '#f3f6fb'; g.strokeStyle = '#c9d5ea'; g.lineWidth = 2 * k;
+    const alt = 70 + pg.lado.length * passo;
+    g.fillRect(x * k, (yy - 10) * k, w * k, alt * k); g.strokeRect(x * k, (yy - 10) * k, w * k, alt * k);
+    g.fillStyle = '#111'; g.font = `700 ${21 * k}px -apple-system,Segoe UI,sans-serif`;
+    g.fillText('🎺 Arpejos e', (x + 14) * k, (yy + 20) * k); g.fillText('preenchimentos', (x + 14) * k, (yy + 46) * k);
+    yy += 70;
+    pg.lado.forEach(([ac, ns]) => {
+      g.fillStyle = '#1d4ed8'; g.font = `700 ${24 * f * k}px ui-monospace,Menlo,Consolas,monospace`; g.fillText(ac, (x + 14) * k, (yy + 20 * f) * k);
+      g.fillStyle = '#222'; g.font = `500 ${21 * f * k}px ui-monospace,Menlo,Consolas,monospace`; g.fillText((ns || '').replace(/-/g, ' · '), (x + 14) * k, (yy + 48 * f) * k);
+      yy += passo;
+    });
+  }
 }
 function liberarPag(p) {
   if (p.render) try { p.render.cancel(); } catch (e) {}
@@ -4999,10 +5158,11 @@ function acBuscar() {
 async function acAbrir(id, pag, culto) {
   const m = AC.meta.find(x => x.id === id), a = await lerArquivo(id); if (!m || !a) return;
   await prepararPdf(); mostrarLeitor(m.titulo + (pag ? ` — pág. ${pag}` : ''), culto);
-  if (m.tipo === 'texto') { abrirFontes(paginarTexto(m.titulo, a.texto).map((pg, k) => ({ tipo: 'texto', pg, chave: 'acx:' + id + ':' + k })), [], 1, null); return; }
+  if (m.tipo === 'texto') { abrirFontes(paginarTexto(m.titulo, a.texto).map((pg, k) => ({ tipo: 'texto', pg, chave: 'acx:' + id + ':' + k })), [], 1, null); prepararConversao({ titulo: m.titulo, texto: a.texto }); return; }
   const doc = await pdfjsLib.getDocument({ data: a.dados.slice(0) }).promise;
   const fontes = []; for (let n = 1; n <= doc.numPages; n++) fontes.push({ tipo: 'pdf', doc, n, chave: id + ':' + n });
   abrirFontes(fontes, [doc], pag || 1, null);
+  prepararConversao({ titulo: m.titulo, nome: m.nome + ' ' + (m.colecao || '') });
 }
 // pag (opcional): coloca só aquela página no repertório; titulo (opcional): nome do item
 // Item de repertório a partir de um arquivo do acervo (pag = só aquela página)
@@ -5066,14 +5226,25 @@ function comoTitulo(s) {
   if (s === s.toUpperCase()) s = s.toLowerCase().replace(NOMES_MAIUSC, w => w.charAt(0).toUpperCase() + w.slice(1));
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+// Página de sumário/índice das coletâneas: muitos "número - nome", linhas pontilhadas "Nome ....... 35",
+// a palavra índice/sumário no topo, ou muitos números para pouco texto (página de hino tem no máximo ~0,14 número por palavra;
+// partitura quase sem texto fica de fora pelo mínimo de 80 palavras). Medido nas coletâneas do acervo em 04/12/2026.
+function ehIndice(t) {
+  if (/\b(indice|sumario|index|contents)\b/.test(t.slice(0, 400))) return true;
+  if ((t.match(/(^|\s)\d{1,4}\s*[-–.]\s+[a-z]{3,}/g) || []).length > 14 || (t.match(/\.{6,}/g) || []).length >= 6) return true;
+  // números soltos (não os de acorde, "A9", "E7"); partitura com número de compasso não tem "35 grande…"
+  const palavras = (t.match(/[a-z]{2,}/g) || []).length, nums = (t.match(/(^|\s)\d{1,4}(?=[\s.\-–]|$)/g) || []).length;
+  const pares = (t.match(/(^|\s)\d{1,4}\s+[a-z]{3,}/g) || []).length;
+  return palavras >= 80 && nums / palavras >= 0.18 && pares >= 10;
+}
 // Procura o número ou as palavras no texto de cada página dos PDFs (lista = metadados do acervo a varrer)
 async function buscarNoTexto(q, lista, st) {
   // pontuação digitada (ou não) não importa: "pai reunidos" acha "Pai, reunidos"
   q = q.replace(/[^a-z0-9]+/g, ' ').trim();
   const num = /^\d+$/.test(q), re = num ? new RegExp('(^|[^0-9])' + q + '(?![0-9])') : null, palavras = q.split(/\s+/).filter(Boolean);
   const reFrase = palavras.length ? new RegExp(palavras.join('[^a-z0-9]+')) : null;
-  const achados = []; let semTexto = 0, i = 0;
-  if (!palavras.length) return { achados, semTexto, num };
+  const achados = []; let semTexto = 0, i = 0, pulados = 0;
+  if (!palavras.length) return { achados, semTexto, num, pulados };
   for (const m of lista) {
     i++; if (!AC.txt[m.id] && st) st.textContent = `Lendo os PDFs (só na 1ª vez)… ${i} de ${lista.length}`;
     let idx; try { idx = await acIndice(m); } catch (e) { continue; }
@@ -5083,11 +5254,11 @@ async function buscarNoTexto(q, lista, st) {
       if (num) { const r = re.exec(t); pos = r ? r.index + r[1].length : -1; }
       else if (palavras.every(p => t.includes(p))) { fr = reFrase.exec(t); pos = fr ? fr.index : t.indexOf(palavras[0]); }
       else pos = -1;
+      if (pos >= 0 && ehIndice(t)) { pulados++; pos = -1; }   // sumário/índice: não interessa, a busca leva direto à página do hino
       if (pos >= 0) {
         // cabeçalho do hino ("656 - grande e o senhor"): número seguido de traço, ou o nome logo depois de "número -"
         const cab = num ? /^\s*[-–]\s/.test(t.slice(pos + q.length, pos + q.length + 4)) : /\d{1,4}\s*[-–]\s*$/.test(t.slice(Math.max(0, pos - 10), pos));
-        // página de sumário/índice: muitos "número - nome" na mesma página
-        const indice = (t.match(/(^|\s)\d{1,4}\s*[-–]\s/g) || []).length > 14;
+        const indice = false;
         const inteira = num || !!fr;
         const cru = (AC.cru[m.id] || [])[k] || t;   // texto original (mesmas posições), com acentos e pontuação
         achados.push({ m, pag: k + 1, pos, cab, indice, inteira, trecho: cru.slice(Math.max(0, pos - 25), pos + 70),
@@ -5098,7 +5269,7 @@ async function buscarNoTexto(q, lista, st) {
   if (st) st.textContent = '';
   // cabeçalho do louvor primeiro; sumário por último; depois o que aparece mais no alto da página
   achados.sort((a, b) => (b.inteira && b.cab && !b.indice) - (a.inteira && a.cab && !a.indice) || b.inteira - a.inteira || a.indice - b.indice || (a.pos > 120) - (b.pos > 120) || a.pos - b.pos);
-  return { achados, semTexto, num };
+  return { achados, semTexto, num, pulados };
 }
 async function acBuscarDentro() {
   const q0 = $('acBusca').value.trim(), q = normal(q0);
@@ -5137,7 +5308,7 @@ function ctFiltros() {
   AC.meta.forEach(m => cont[grupoDe(m)]++);
   // + o que está só na nuvem (ainda não baixado)
   const local = nvJaLocal(), G2 = { p: 'partitura', c: 'colet', e: 'estudo' };
-  NV.itens.forEach(n => { if (!local.has(n.i) && n.g !== 'm') { cont.todos++; cont[G2[n.g] || 'partitura']++; } });
+  NV.itens.forEach(n => { if (!local.has(n.i) && n.g !== 'm' && n.g !== 'a') { cont.todos++; cont[G2[n.g] || 'partitura']++; } });
   box.innerHTML = Object.keys(GRUPOS).map(g => `<button class="b mini ${CT.grupo === g ? '' : 'b2'}" data-g="${g}">${GRUPOS[g]} <small>${cont[g]}</small></button>`).join('');
   box.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { CT.grupo = b.dataset.g; ctFiltros(); ctBuscar(); });
 }
@@ -5184,15 +5355,17 @@ function ctBuscar() {
   ctRes = achados.map(m => ({ m, pag: null, titulo: m.titulo })).concat(nuvem.map(n => ({ nv: n, pag: null, titulo: n.n.replace(/\.[^.]+$/, '') })));
   box.innerHTML = (achados.length ? achados.map((m, k) => ctLinha(m, null, m.colecao + (m.nome.includes('/') ? ' · ' + m.nome.replace(/\/[^/]*$/, '') : ''), k)).join('') : nuvem.length ? '' : '<p class="note">Nenhum arquivo com esse nome.</p>') +
     (nuvem.length ? `<div class="ac-dentro-tit">☁️ Na nuvem${nuvem.length >= limNv ? ` (${limNv} primeiros, digite para filtrar)` : ''} <small>— toque para baixar</small></div>` + nuvem.map((n, j) => ctLinhaNv(n, achados.length + j)).join('') : '') +
+    (q && CT.grupo !== 'estudo' ? ctAudiosHTML(q) : '') +
     (CT.grupo === 'colet' || !q ? ctOfertaColet() : '') +
     (q ? `<button class="b b2" id="ctDentro" style="width:100%;margin-top:6px">🔎 Procurar "${esc(q0)}" dentro das ${GRUPOS[CT.grupo] === 'Tudo' ? 'partituras e coletâneas' : GRUPOS[CT.grupo].replace(/^\S+ /, '').toLowerCase()} do aparelho</button>` : '');
   ctLigar(box);
+  box.querySelectorAll('[data-au]').forEach(b => b.onclick = () => nvTocarAudio(b.dataset.au, b));
   if ($('ctDentro')) $('ctDentro').onclick = ctBuscarDentro;
   ctLigarOferta(box);
 }
 async function ctBuscarDentro() {
   const q0 = $('ctBusca').value.trim(), q = normal(q0), box = $('ctRes'); if (!q) return;
-  const { achados, semTexto, num } = await buscarNoTexto(q, ctDoGrupo().filter(m => m.tipo === 'pdf' || m.tipo === 'texto'), $('ctStatus'));
+  const { achados, semTexto, num, pulados } = await buscarNoTexto(q, ctDoGrupo().filter(m => m.tipo === 'pdf' || m.tipo === 'texto'), $('ctStatus'));
   const base = ctRes.filter(r => r.m && !r.pag), ja = new Set(base.map(r => r.m.id));
   const mais = achados.filter(r => !(ja.has(r.m.id) && r.pag === 1)).slice(0, 30)
     .map(r => ({ m: r.m, pag: r.pag, titulo: r.titCab || (num ? `Nº ${q0} · ${r.m.titulo}` : r.comoEscrito ? comoTitulo(r.comoEscrito) : q0.replace(/^./, c => c.toUpperCase())), trecho: r.trecho, indice: r.indice }));
@@ -5200,6 +5373,7 @@ async function ctBuscarDentro() {
   box.innerHTML = base.map((r, k) => ctLinha(r.m, null, r.m.colecao, k)).join('') +
     `<div class="ac-dentro-tit">Dentro dos PDFs: ${achados.length ? `${achados.length} página${achados.length > 1 ? 's' : ''}` : 'nada encontrado'}${achados.length > 30 ? ' (mostrando 30)' : ''}</div>` +
     mais.map((r, j) => ctLinhaPag(r, base.length + j)).join('') +
+    (!achados.length && pulados ? `<p class="note">Só apareceu em página de índice/sumário. Procure pelo número do hino.</p>` : '') +
     (semTexto ? `<p class="note">${semTexto} PDF${semTexto > 1 ? 's são imagens escaneadas' : ' é imagem escaneada'}: neles a busca só acha pelo nome do arquivo.</p>` : '') +
     (CT.grupo === 'todos' || CT.grupo === 'colet' ? ctOfertaColet() : '');
   ctLigar(box); ctLigarOferta(box); ctMiniaturas(box);
@@ -5444,7 +5618,7 @@ function nvMelhor(e, cifra) {
   if (!NV.itens.length) return null;
   const local = nvJaLocal(), frase = e.nome ? soLetras(e.nome) : null; let b = null, bn = 0;
   for (const n of NV.itens) {
-    if (n.g === 'e' || n.g === 'm' || local.has(n.i) || nvEhCifra(n) !== cifra) continue;
+    if (n.g === 'e' || n.g === 'm' || n.g === 'a' || local.has(n.i) || nvEhCifra(n) !== cifra) continue;
     const tit = n.n.replace(/\.[^.]+$/, ''), pasta = (n.c || '').split('/').pop();
     // pelo nome: o nome do louvor tem de aparecer inteiro, na ordem (evita "O grande amor do meu Senhor" para "Grande é o Senhor")
     if (frase && frase.trim() && !soLetras(tit).includes(frase) && !soLetras(pasta).includes(frase) && !e.num) continue;
@@ -5553,9 +5727,11 @@ function nvVoltaLogin() {
   return true;
 }
 function nvSair() { try { localStorage.removeItem('tp_gtok'); } catch (e) {} ctNuvemDesenhar(); }
-async function nvApi(url, buf) {
+// rk: chave de recurso (pastas antigas do Drive, IDs '0B…'), vai no cabeçalho do download
+async function nvApi(url, buf, rk) {
   const tok = nvToken(); if (!tok) throw new Error('login');
-  const r = await fetch(url, { headers: { Authorization: 'Bearer ' + tok } });
+  const h = { Authorization: 'Bearer ' + tok }; if (rk) h['X-Goog-Drive-Resource-Keys'] = rk;
+  const r = await fetch(url, { headers: h });
   if (r.status === 401) { try { localStorage.removeItem('tp_gtok'); } catch (e) {} throw new Error('login'); }
   if (!r.ok) throw new Error('http ' + r.status);
   return buf ? r.arrayBuffer() : r.json();
@@ -5571,6 +5747,7 @@ async function nvAtualizarIndice() {
   const d = await nvApi(`https://www.googleapis.com/drive/v3/files/${l.files[0].id}?alt=media`);
   NV.itens = (d.itens || []).filter(n => n.i && n.n); NV.ts = Date.now();
   await idbPut('meta', { itens: NV.itens, ts: NV.ts }, 'nuvem:indice');
+  setTimeout(offAtualizar, 1500);   // 📴 sem internet ligado: baixa o que entrou no índice
 }
 const nvTexto = n => n._t || (n._t = normal(n.n + ' ' + (n.c || '') + ' ' + (n.f || '')));
 const nvJaLocal = () => new Set(AC.meta.filter(m => m.nuvem).map(m => m.nuvem));
@@ -5579,23 +5756,29 @@ function nvAchar(q, grupo, lim) {
   if (!NV.itens.length || (!q && grupo === 'todos')) return [];
   const local = nvJaLocal(), palavras = q ? q.split(/[^a-z0-9]+/).filter(Boolean) : [], num = /^\d+$/.test(q);
   const reNum = num ? new RegExp('(^|[^0-9])' + q + '(?![0-9])') : null;
-  const out = NV.itens.filter(n => !local.has(n.i) && n.g !== 'm' && (grupo === 'todos' || n.g === NV_GRUPO[grupo]) &&
+  const out = NV.itens.filter(n => !local.has(n.i) && n.g !== 'm' && n.g !== 'a' && (grupo === 'todos' || n.g === NV_GRUPO[grupo]) &&
     (num ? reNum.test(normal(n.n)) || reNum.test(normal(n.c || '')) : palavras.every(p => nvTexto(n).includes(p))));
   return out.sort((a, b) => a.n.localeCompare(b.n, 'pt', { numeric: true })).slice(0, lim || 40);
 }
 // Baixa um item da nuvem para o acervo do aparelho e devolve os metadados (já local: devolve direto)
-async function nvBaixar(n, st) {
+const NV_BAIXANDO = new Map();   // id → promessa: o mesmo arquivo não baixa duas vezes ao mesmo tempo
+function nvBaixar(n, st, quieto) {
+  const id = 'nv' + n.i, m = AC.meta.find(x => x.id === id); if (m) return Promise.resolve(m);
+  if (!NV_BAIXANDO.has(id)) NV_BAIXANDO.set(id, nvBaixar1(n, st, quieto).finally(() => NV_BAIXANDO.delete(id)));
+  return NV_BAIXANDO.get(id);
+}
+async function nvBaixar1(n, st, quieto) {
   const id = 'nv' + n.i;
   let m = AC.meta.find(x => x.id === id); if (m) return m;
   if (st) st.textContent = `☁️ Baixando "${n.n.replace(/\.[^.]+$/, '')}"…`;
   try {
-    const buf = await nvApi(`https://www.googleapis.com/drive/v3/files/${n.i}?alt=media&supportsAllDrives=true`, true);
+    const buf = await nvApi(`https://www.googleapis.com/drive/v3/files/${n.i}?alt=media&supportsAllDrives=true`, true, n.k ? n.i + '/' + n.k : '');
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
     const texto = EXT_TEXTO.test(n.n);
     m = { id, colecao: NV_COL[n.g] || NV_COL.p, nome: n.n, titulo: n.n.replace(/\.[^.]+$/, ''), tipo: texto ? 'texto' : 'pdf', tam: buf.byteLength, mod: Date.now(), nuvem: n.i, fonte: n.f || '' };
     await idbPut('arquivos', texto ? { texto: textoDe(buf) } : { dados: buf }, id);
     await idbPut('acervo', m); AC.meta.push(m);
-    acDesenhar();
+    if (!quieto) acDesenhar();
     return m;
   } finally { if (st) st.textContent = ''; }
 }
@@ -5609,12 +5792,156 @@ async function nvBaixarUI(n) {
     return null;
   }
 }
+// ---------- Áudios de ensaio da nuvem (g 'a': "<hino> - Melodia|Todos|Playback.mp3") ----------
+// Busca agrupa por hino; tocar baixa uma vez (cache 'tp_audio', ouve sem internet depois) e abre o player fixo no rodapé.
+const AU_TIPOS = ['Melodia', 'Todos', 'Playback'];
+function nvAudios(q, lim) {
+  const palavras = q ? q.split(/[^a-z0-9]+/).filter(Boolean) : []; if (!palavras.length) return [];
+  const num = /^\d+$/.test(q), reNum = num ? new RegExp('(^|[^0-9])' + q + '(?![0-9])') : null, hinos = new Map();
+  for (const n of NV.itens) {
+    if (n.g !== 'a') continue;
+    const t = nvTexto(n); if (num ? !reNum.test(normal(n.n)) : !palavras.every(p => t.includes(p))) continue;
+    const m = n.n.match(/^(.*) - (Melodia|Todos|Playback)\.\w+$/); if (!m) continue;
+    if (!hinos.has(m[1])) hinos.set(m[1], {}); hinos.get(m[1])[m[2]] = n;
+  }
+  return [...hinos].sort((a, b) => a[0].localeCompare(b[0], 'pt', { numeric: true })).slice(0, lim || 8);
+}
+function ctAudiosHTML(q) {
+  const l = nvAudios(q); if (!l.length) return '';
+  return `<div class="ac-dentro-tit">🎧 Áudios de ensaio <small>— melodia para tirar de ouvido, todos, playback para tocar junto</small></div>` +
+    l.map(([h, t]) => `<div class="ac-res ct-res ct-audio"><span class="ct-audio-t">🎧 ${esc(h)}</span>${AU_TIPOS.filter(x => t[x]).map(x => `<button class="b b2 mini" data-au="${t[x].i}">${x === 'Melodia' ? '🎺 ' : x === 'Playback' ? '🎹 ' : '👥 '}${x}</button>`).join('')}</div>`).join('');
+}
+const AU_URL = {};   // só o áudio atual; o anterior é liberado (o cache tp_audio evita baixar de novo)
+async function nvAudioUrl(n) {
+  if (AU_URL[n.i]) return AU_URL[n.i];
+  for (const k in AU_URL) { URL.revokeObjectURL(AU_URL[k]); delete AU_URL[k]; }
+  const chave = './audio-hino/' + n.i;
+  try { const c = await caches.open('tp_audio'); const r = await c.match(chave); if (r) return (AU_URL[n.i] = URL.createObjectURL(await r.blob())); } catch (e) {}
+  const buf = await nvApi(`https://www.googleapis.com/drive/v3/files/${n.i}?alt=media&supportsAllDrives=true`, true, n.k ? n.i + '/' + n.k : '');
+  const blob = new Blob([buf], { type: 'audio/mpeg' });
+  try { const c = await caches.open('tp_audio'); await c.put(chave, new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } })); } catch (e) {}
+  return (AU_URL[n.i] = URL.createObjectURL(blob));
+}
+async function nvTocarAudio(id, b) {
+  const n = NV.itens.find(x => x.i === id); if (!n) return;
+  if (!nvToken() && !(await caches.has('tp_audio').catch(() => false) && await (await caches.open('tp_audio')).match('./audio-hino/' + id))) {
+    if (confirm('Esse áudio está na nuvem (Google Drive). Entrar com sua conta Google para ouvir?')) nvEntrar(); return;
+  }
+  const txt = b ? b.textContent : ''; if (b) { b.textContent = '⏳'; b.disabled = true; }
+  try {
+    const url = await nvAudioUrl(n);
+    let p = $('auPlayer');
+    if (!p) {
+      p = document.createElement('div'); p.id = 'auPlayer';
+      p.innerHTML = `<div class="au-top"><b id="auTit"></b><button class="b b2 mini" id="auVel">1×</button><button class="b b2 mini" id="auPart">🎼 Virar partitura</button><button class="b b2 mini" id="auFechar">✕</button></div><audio id="auEl" controls></audio>`;
+      document.body.appendChild(p);
+      $('auFechar').onclick = () => { $('auEl').pause(); p.remove(); };
+      $('auPart').onclick = async () => { const a = $('auEl'); a.pause(); const bl = await (await fetch(a.src)).blob(); window.audioParaPartitura(bl, $('auTit').textContent.replace(/ - (Melodia|Todos|Playback)$/, '')); };
+      // devagar para tirar de ouvido: 1× → 0,75× → 0,5×
+      $('auVel').onclick = () => { const a = $('auEl'), v = a.playbackRate > 0.9 ? 0.75 : a.playbackRate > 0.6 ? 0.5 : 1; a.playbackRate = v; a.preservesPitch = true; $('auVel').textContent = String(v).replace('.', ',') + '×'; };
+    }
+    $('auTit').textContent = n.n.replace(/\.\w+$/, '');
+    const a = $('auEl'), v = a.playbackRate; a.src = url; a.playbackRate = v; a.play().catch(() => {});
+  } catch (e) {
+    if (e.message === 'login') { if (confirm('O acesso ao Google expirou (dura 1 hora). Entrar de novo?')) nvEntrar(); }
+    else toastB(navigator.onLine === false ? 'Sem internet para baixar o áudio.' : 'O Drive não liberou esse áudio (' + e.message + ').');
+  } finally { if (b) { b.textContent = txt; b.disabled = false; } }
+}
+// ---------- 📴 Sem internet: guarda no aparelho tudo o que está na nuvem (grupos escolhidos) ----------
+// Liga uma vez; depois, a cada sincronização / índice novo, baixa sozinho só o que ainda falta.
+// Partituras, coletâneas e estudos viram itens do acervo (como ao tocar num item ☁️); áudios vão para o cache 'tp_audio'
+// e MIDIs para 'tp_midi' (as mesmas chaves que o player e o Estudo usam). O login do Google dura 1 hora: se vencer no meio,
+// para e continua sozinho na próxima vez que entrar.
+const OFF_GRUPOS = [['p', '🎼 Partituras e cifras'], ['c', '📚 Coletâneas'], ['e', '🎺 Estudos e métodos'], ['m', '🎹 Hinos em MIDI'], ['a', '🎧 Áudios de ensaio (ocupa bastante)']];
+const offCfg = () => { try { return JSON.parse(localStorage.getItem('tp_offline') || 'null') || { on: false, g: ['p', 'c', 'm'] }; } catch (e) { return { on: false, g: ['p', 'c', 'm'] }; } };
+const offSalvar = c => { try { localStorage.setItem('tp_offline', JSON.stringify(c)); } catch (e) {} };
+const OFF = { rodando: false, parar: false, feitos: 0, total: 0, erros: new Set() };
+const chaveAudio = id => './audio-hino/' + id, chaveMidi = id => 'https://midi.transpositor/' + id;
+// o que falta baixar dos grupos ligados
+async function offFaltando() {
+  const c = offCfg(), local = nvJaLocal(), out = [];
+  const cacheTem = async (nome, chaves) => { const s = new Set(); try { const ca = await caches.open(nome); for (const r of await ca.keys()) s.add(r.url); } catch (e) {} return k => s.has(new URL(k, location.href).href); };
+  const temAu = c.g.includes('a') ? await cacheTem('tp_audio') : null, temMi = c.g.includes('m') ? await cacheTem('tp_midi') : null;
+  for (const n of NV.itens) {
+    if (!c.g.includes(n.g) || OFF.erros.has(n.i)) continue;
+    if (n.g === 'a') { if (!temAu(chaveAudio(n.i))) out.push(n); }
+    else if (n.g === 'm') { if (!temMi(chaveMidi(n.i))) out.push(n); }
+    else if (!local.has(n.i)) out.push(n);
+  }
+  return out;
+}
+async function offBaixarUm(n) {
+  if (n.g === 'a' || n.g === 'm') {
+    const buf = await nvApi(`https://www.googleapis.com/drive/v3/files/${n.i}?alt=media&supportsAllDrives=true`, true, n.k ? n.i + '/' + n.k : '');
+    const ca = await caches.open(n.g === 'a' ? 'tp_audio' : 'tp_midi');
+    await ca.put(n.g === 'a' ? chaveAudio(n.i) : chaveMidi(n.i), new Response(buf, { headers: { 'Content-Type': n.g === 'a' ? 'audio/mpeg' : 'audio/midi' } }));
+  } else await nvBaixar(n, null, true);
+}
+async function offAtualizar() {
+  const c = offCfg(); if (!c.on || OFF.rodando || !nvToken() || navigator.onLine === false || !NV.itens.length) { offInfo(); return; }
+  OFF.rodando = true; OFF.parar = false;
+  try {
+    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+    const fila = await offFaltando(); OFF.total = fila.length; OFF.feitos = 0; offInfo();
+    let login = false, i = 0;
+    const trabalhador = async () => {
+      while (i < fila.length && !OFF.parar && !login) {
+        const n = fila[i++];
+        try { await offBaixarUm(n); }
+        catch (e) {
+          if (e.message === 'login') { login = true; break; }
+          if (navigator.onLine === false) { OFF.parar = true; break; }
+          OFF.erros.add(n.i);   // arquivo que o Drive não libera: não tenta de novo nesta sessão
+        }
+        OFF.feitos++; if (OFF.feitos % 5 === 0 || OFF.feitos === fila.length) offInfo();
+      }
+    };
+    await Promise.all([trabalhador(), trabalhador(), trabalhador()]);
+    if (login) toastB('📴 O acesso ao Google venceu no meio do download. Entre de novo e ele continua de onde parou.');
+    else if (fila.length && !OFF.parar) toastB(`📴 Pronto: ${OFF.feitos.toLocaleString('pt-BR')} arquivo${OFF.feitos === 1 ? '' : 's'} guardado${OFF.feitos === 1 ? '' : 's'} para usar sem internet.`);
+  } finally {
+    OFF.rodando = false;
+    AC.meta = await idbAll('acervo').catch(() => AC.meta); acDesenhar(); ctFiltros(); offInfo();
+  }
+}
+// texto do botão na faixa ☁️
+async function offInfo() {
+  const b = $('offBt'); if (!b) return;
+  const c = offCfg();
+  if (!c.on) { b.textContent = '📴 Sem internet: desligado'; return; }
+  if (OFF.rodando) { b.textContent = `📴 Baixando ${OFF.feitos.toLocaleString('pt-BR')} de ${OFF.total.toLocaleString('pt-BR')}…`; return; }
+  const f = await offFaltando().catch(() => []);
+  const er = OFF.erros.size ? ` (${OFF.erros.size} com erro)` : '';
+  b.textContent = f.length ? `📴 Sem internet: faltam ${f.length.toLocaleString('pt-BR')}${er}` : `📴 Sem internet: tudo no aparelho ✓${er}`;
+}
+// painel para ligar/desligar e escolher os grupos
+function offPainel() {
+  const c = offCfg(), cont = {}; NV.itens.forEach(n => cont[n.g] = (cont[n.g] || 0) + 1);
+  const box = $('offPainel'); if (!box) return;
+  if (!box.hidden) { box.hidden = true; OFF.painel = false; return; }
+  OFF.painel = true;
+  box.innerHTML = `<p class="note">Guarda no aparelho o que está na nuvem, para abrir tudo sem internet (culto fora, viagem). Depois, a cada sincronização, baixa sozinho só o que for novo. Melhor no Wi-Fi.</p>` +
+    OFF_GRUPOS.filter(([g]) => cont[g]).map(([g, nome]) => `<label class="off-g"><input type="checkbox" data-offg="${g}" ${c.g.includes(g) ? 'checked' : ''}> ${nome} <small>(${cont[g].toLocaleString('pt-BR')})</small></label>`).join('') +
+    `<div class="btns">${c.on ? '<button class="b" id="offAgora">⬇ Atualizar agora</button><button class="b b2" id="offParar">⏸ Parar</button><button class="b b2" id="offDesl">Desligar</button>' : '<button class="b" id="offLigar">📴 Ligar e baixar</button>'}</div>` +
+    (c.on ? '<p class="note">Desligar não apaga nada; para liberar espaço use 💾 Espaço no aparelho (no fim da aba).</p>' : '');
+  box.hidden = false;
+  box.querySelectorAll('[data-offg]').forEach(x => x.onchange = () => { const k = offCfg(); k.g = [...box.querySelectorAll('[data-offg]:checked')].map(y => y.dataset.offg); offSalvar(k); offInfo(); });
+  const ligar = () => { if (!nvToken()) { if (confirm('Para baixar da nuvem, entre com sua conta Google. Entrar agora?')) nvEntrar(); return; } const k = offCfg(); k.on = true; offSalvar(k); box.hidden = true; OFF.painel = false; OFF.erros.clear(); offAtualizar(); };
+  if ($('offLigar')) $('offLigar').onclick = ligar;
+  if ($('offAgora')) $('offAgora').onclick = ligar;
+  if ($('offParar')) $('offParar').onclick = () => { OFF.parar = true; box.hidden = true; };
+  if ($('offDesl')) $('offDesl').onclick = () => { const k = offCfg(); k.on = false; offSalvar(k); OFF.parar = true; box.hidden = true; offInfo(); };
+}
+window.addEventListener('online', () => offAtualizar());
+
 function ctNuvemDesenhar() {
   const box = $('ctNuvem'); if (!box) return;
   const on = !!nvToken(), n = NV.itens.length;
   box.innerHTML = `☁️ <span>${n ? `Nuvem: <b>${n.toLocaleString('pt-BR')}</b> arquivos do Drive${NV.ts ? ` · índice de ${haQuanto(NV.ts)}` : ''}` : 'Nuvem: entre com o Google para buscar todo o material do Drive'}</span>` +
     (on ? `<button class="b b2 mini" id="nvSync" title="Sincronizar com o outro aparelho">⇅ ${esc(syncTexto())}</button><button class="b b2 mini" id="nvAtu" title="Atualizar o índice">🔄</button><button class="b b2 mini" id="nvSair">Sair</button>`
-      : `<button class="b mini" id="nvEntrar">Entrar com Google</button>`);
+      : `<button class="b mini" id="nvEntrar">Entrar com Google</button>`) +
+    (on || offCfg().on ? `<button class="b b2 mini" id="offBt">📴 Sem internet</button><div id="offPainel" class="off-painel" hidden></div>` : '');
+  if ($('offBt')) { $('offBt').onclick = offPainel; offInfo(); if (OFF.painel) { OFF.painel = false; offPainel(); } }
   if ($('nvEntrar')) $('nvEntrar').onclick = nvEntrar;
   if ($('nvSair')) $('nvSair').onclick = nvSair;
   if ($('nvSync')) $('nvSync').onclick = () => syncAgora(true);
@@ -5635,6 +5962,7 @@ async function nvIniciar() {
   }
   ctNuvemDesenhar(); ctBuscar();
   syncAgora(false);
+  setTimeout(offAtualizar, 4000);
   // manda as mudanças quando o app vai para o fundo e, de vez em quando, enquanto está aberto
   document.addEventListener('visibilitychange', () => { if (document.hidden) syncAgora(false); else syncAgora(false); });
   setInterval(() => { if (syncPendente()) syncAgora(false); }, 60000);
@@ -5893,6 +6221,7 @@ async function syncAgora(manual) {
     }
     const m = syncLer('tp_sync_mod'); if (env.faltam) m._sujo = 1; else delete m._sujo; syncGravar('tp_sync_mod', m);
     Storage.prototype.setItem.__orig.call(localStorage, 'tp_sync_ult', String(Date.now()));
+    setTimeout(offAtualizar, 1500);   // 📴 sem internet: cada sincronização também atualiza o que está guardado
     if (mudouAqui) {
       AC.meta = await idbAll('acervo').catch(() => AC.meta); acDesenhar(); listar();
       CT.lista = null; await ctCarregarLista().catch(() => {}); ctDesenharLista(); ctReperts(); rpListar();
@@ -5910,7 +6239,7 @@ window.syncAgora = syncAgora;
 window.syncTeste = { syncJuntar, syncJuntarEstudo, syncAnotPortavel, syncAnotLocal, syncRepPortavel, syncRepLocal, pkDe };   // para testes
 
 // Para a aba Estudo (hinos em MIDI): índice e download da nuvem
-window.nuvem = { itens: () => NV.itens, baixar: id => nvApi(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, true), token: () => !!nvToken(), entrar: nvEntrar };
+window.nuvem = { itens: () => NV.itens, baixar: (id, k) => nvApi(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, true, k ? id + '/' + k : ''), token: () => !!nvToken(), entrar: nvEntrar };
 window.rpTestar = { paginarTexto, rpFontes, acSincronizar, grupoDe, lerListaCulto };   // para testes
 
 // ---------- Início ----------
@@ -5918,6 +6247,7 @@ window.addEventListener('DOMContentLoaded', () => {
   if (!$('bibLista')) return;
   $('bibArq').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) adicionar(f); };
   $('lFechar').onclick = fecharLeitor;
+  $('lConv').onclick = converterAberto;
   $('lAnt').onclick = () => irPara(L.pag - 1);
   $('lProx').onclick = () => irPara(L.pag + 1);
   $('lPag').onclick = () => { const n = parseInt(prompt('Ir para a página:', L.pag), 10); if (n) irPara(n); };
