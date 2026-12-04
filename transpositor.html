@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261204123523';</script>
+<script>window.APP_VERSAO = '20261204124052';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -789,7 +789,7 @@ Aquilo que fui não sou mais,"></textarea>
     <button class="l-bt" id="lFechar">✕</button>
     <div class="l-tit" id="lTitulo"></div>
     <button class="l-bt" id="lAnt">‹</button><button class="l-bt l-pag" id="lPag">1/1</button><button class="l-bt" id="lProx">›</button>
-    <button class="l-bt l-conv" id="lConv" hidden>🎺 Converter</button><button class="l-bt" id="lEditar" title="Anotar">✏️</button>
+    <button class="l-bt l-conv" id="lConv" hidden>🎺 Converter</button><button class="l-bt" id="lSalvar" title="Salvar PDF (Arquivos / iCloud)">📤</button><button class="l-bt" id="lEditar" title="Anotar">✏️</button>
   </div>
   <div class="l-ferr">
     <button data-f="mao" title="Navegar">✋</button><button data-f="caneta" title="Caneta">✏️</button><button data-f="marca" title="Marca-texto">🖍️</button><button data-f="texto" title="Texto">🔤</button><button data-f="borracha" title="Borracha">🧽</button>
@@ -4365,6 +4365,7 @@ function mostrarLeitor(titulo, culto) {
   if (L.culto && typeof keepAwake === 'function') keepAwake(true);
   $('leitor').hidden = false; document.body.classList.add('leitor-aberto');
   $('lTitulo').textContent = titulo;
+  L.tituloDoc = titulo; L.nomeSugerido = null; L.pdfPronto = null; if ($('lSalvar')) { $('lSalvar').textContent = '📤'; $('lSalvar').disabled = false; }
   L.origem = null; L.conv = null; if ($('lConv')) $('lConv').hidden = true;
   $('lPaginas').innerHTML = '<p class="note" style="color:#ccc;text-align:center;margin-top:40px">Abrindo…</p>';
 }
@@ -4531,6 +4532,57 @@ function prepararConversao(origem) {
   b.hidden = !(origem && (origem.texto != null ? temAcordes(origem.texto) && !origem.texto.includes(MARCA_LADO) : /cifra|cifrad/i.test(origem.nome || '')));
 }
 window.abrirCifraTrompete = abrirCifraTrompete;
+
+// ---------- 📤 Salvar PDF (iPad/iPhone: menu "Salvar em Arquivos" → pasta do iCloud que o Lucas escolher) ----------
+// Gera um PDF do que está aberto no leitor (com as anotações), A4 e enquadrado como o PDF do repertório, com o nome
+// do louvor. PDF grande aberto numa página (coletânea): pergunta se salva só a página. O iPad só deixa abrir o menu
+// de compartilhar logo depois de um toque: se a montagem demorar, o botão vira "Tocar para salvar".
+const nomeArquivo = t => String(t || 'Partitura').replace(/\s+—\s+pág\.\s*\d+$/, '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Partitura';
+async function compartilharPdf(file, titulo) {
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: titulo }); return true; }
+    catch (e) { if (e && e.name === 'AbortError') return true; if (e && e.name === 'NotAllowedError') return false; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
+}
+async function salvarPdfLeitor() {
+  const b = $('lSalvar');
+  if (L.pdfPronto) { const p = L.pdfPronto; L.pdfPronto = null; b.textContent = '📤'; await compartilharPdf(p.file, p.titulo); return; }
+  if (!L.fontes.length) return;
+  let fontes = L.fontes, titulo = L.nomeSugerido || (L.tituloDoc || $('lTitulo').textContent);
+  if (fontes.length > 3 && fontes[L.pag - 1] && fontes[L.pag - 1].tipo === 'pdf' &&
+      confirm(`Salvar só a página ${L.pag} (o louvor aberto)?\n\nOK = só esta página · Cancelar = o PDF inteiro (${fontes.length} páginas)`)) fontes = [fontes[L.pag - 1]];
+  else titulo = (L.tituloDoc || $('lTitulo').textContent);
+  try { await carregarLib('pdflib'); } catch (e) { toastB('Não consegui carregar o montador de PDF.'); return; }
+  const txt = b.textContent; b.disabled = true; b.textContent = '⏳';
+  try {
+    const out = await PDFLib.PDFDocument.create(), orig = new Map();
+    out.setTitle(nomeArquivo(titulo));
+    for (let i = 0; i < fontes.length; i++) {
+      const f = fontes[i], an = L.anot[L.fontes.indexOf(f) + 1] || (await idbGet('anot', f.chave)) || [];
+      if (f.tipo === 'pdf' && !an.length) {
+        if (!orig.has(f.doc)) orig.set(f.doc, await PDFLib.PDFDocument.load(await f.doc.getData(), { ignoreEncryption: true }));
+        try { await paginaEnquadrada(out, f, orig.get(f.doc)); }
+        catch (e) { const [pg] = await out.copyPages(orig.get(f.doc), [f.n - 1]); out.addPage(pg); }
+      } else {
+        // texto (cifra) ou página anotada: imagem A4 (~150 dpi), como no PDF do repertório
+        let cv = await desenharFonte(f, 1240); const g = cv.getContext('2d'); an.forEach(t => tracar(g, t, cv.width, cv.height));
+        let e = { PW: A4_PT[0], PH: A4_PT[0] * cv.height / cv.width, s: A4_PT[0] / cv.width, X: 0, Y: 0 };
+        if (f.tipo === 'pdf') {
+          const v0 = (await f.doc.getPage(f.n)).getViewport({ scale: 1 }), larg0 = v0.width, c = caixaConteudo(cv);
+          if (c) { const x = Math.round(c.x0 * cv.width), y = Math.round(c.y0 * cv.height), w = Math.round((c.x1 - c.x0) * cv.width), h = Math.round((c.y1 - c.y0) * cv.height); const cc = document.createElement('canvas'); cc.width = w; cc.height = h; cc.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, w, h); cv = cc; }
+          const pt = larg0 / 1240; e = encaixeA4(cv.width * pt, cv.height * pt, larg0, v0.width > v0.height * 1.1); e.s *= pt;
+        }
+        const jpg = await out.embedJpg(await (await fetch(cv.toDataURL('image/jpeg', 0.88))).arrayBuffer());
+        out.addPage([e.PW, e.PH]).drawImage(jpg, { x: e.X, y: e.Y, width: cv.width * e.s, height: cv.height * e.s });
+      }
+    }
+    const nome = nomeArquivo(titulo), file = new File([await out.save()], nome + '.pdf', { type: 'application/pdf' });
+    b.disabled = false; b.textContent = txt;
+    if (!(await compartilharPdf(file, nome))) { L.pdfPronto = { file, titulo: nome }; b.textContent = '📤 Tocar para salvar'; toastB('PDF pronto: toque em "📤 Tocar para salvar" e escolha "Salvar em Arquivos".'); }
+  } catch (e) { b.disabled = false; b.textContent = txt; toastB('Não consegui montar o PDF: ' + (e.message || e)); }
+}
 
 // ---------- Páginas de texto (cifras e sumário) em formato A4 ----------
 // Página virtual de 1000 × 1414 unidades; a fonte é monoespaçada para manter os acordes alinhados com a letra.
@@ -5171,9 +5223,10 @@ function acBuscar() {
   box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => acAbrir(b.dataset.id));
   box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => acParaRepertorio(b.dataset.add, b));
 }
-async function acAbrir(id, pag, culto) {
+async function acAbrir(id, pag, culto, titulo) {   // titulo: nome do louvor achado (vira o nome do PDF salvo da página)
   const m = AC.meta.find(x => x.id === id), a = await lerArquivo(id); if (!m || !a) return;
   await prepararPdf(); mostrarLeitor(m.titulo + (pag ? ` — pág. ${pag}` : ''), culto);
+  if (titulo && pag) L.nomeSugerido = titulo;
   if (m.tipo === 'texto') { abrirFontes(paginarTexto(m.titulo, a.texto).map((pg, k) => ({ tipo: 'texto', pg, chave: 'acx:' + id + ':' + k })), [], 1, null); prepararConversao({ titulo: m.titulo, texto: a.texto }); return; }
   const doc = await pdfjsLib.getDocument({ data: a.dados.slice(0) }).promise;
   const fontes = []; for (let n = 1; n <= doc.numPages; n++) fontes.push({ tipo: 'pdf', doc, n, chave: id + ':' + n });
@@ -5346,8 +5399,8 @@ async function ctResolver(r) {
   r.m = m; return true;
 }
 function ctLigar(box) {
-  box.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => { const r = ctRes[+b.dataset.k]; if (await ctResolver(r)) acAbrir(r.m.id, r.pag, true); });
-  box.querySelectorAll('[data-tocar]').forEach(b => b.onclick = async () => { const r = ctRes[+b.dataset.tocar]; if (await ctResolver(r)) acAbrir(r.m.id, r.pag, true); });
+  box.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => { const r = ctRes[+b.dataset.k]; if (await ctResolver(r)) acAbrir(r.m.id, r.pag, true, r.titulo); });
+  box.querySelectorAll('[data-tocar]').forEach(b => b.onclick = async () => { const r = ctRes[+b.dataset.tocar]; if (await ctResolver(r)) acAbrir(r.m.id, r.pag, true, r.titulo); });
   box.querySelectorAll('[data-lista]').forEach(b => b.onclick = async () => {
     const r = ctRes[+b.dataset.lista];
     if (!(await ctResolver(r))) return;
@@ -6266,6 +6319,7 @@ window.addEventListener('DOMContentLoaded', () => {
   $('bibArq').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) adicionar(f); };
   $('lFechar').onclick = fecharLeitor;
   $('lConv').onclick = converterAberto;
+  $('lSalvar').onclick = salvarPdfLeitor;
   $('lAnt').onclick = () => irPara(L.pag - 1);
   $('lProx').onclick = () => irPara(L.pag + 1);
   $('lPag').onclick = () => { const n = parseInt(prompt('Ir para a página:', L.pag), 10); if (n) irPara(n); };
