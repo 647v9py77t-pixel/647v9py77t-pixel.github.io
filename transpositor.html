@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261206133000';</script>
+<script>window.APP_VERSAO = '20261206180000';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -761,8 +761,21 @@ body.aula-aberta{overflow:hidden}
     <label class="file">📂 Abrir partitura MusicXML (.musicxml, .xml, .mxl)<input type="file" id="scoreFile"></label>
     <p class="note">Exporte do MuseScore ou do Sibelius como MusicXML. A partitura é lida em som real (o app reconhece se a parte original já é de instrumento transpositor) e reescrita para o instrumento e o tom escolhidos acima. Partes com várias vozes: usa a voz principal.</p>
     <p class="note">Depois de abrir, toque em <b>▶ Ouvir</b> no resultado: a nota que está tocando fica vermelha, para você ver onde precisa corrigir. Dá para ouvir mais devagar.</p>
-    <label class="file">📸 Print ou foto de partitura → Minha biblioteca<input type="file" id="partFoto" accept="image/*" multiple></label>
-    <p class="note">O app ainda não lê as notas de uma imagem ou PDF. O print vira PDF na sua biblioteca (para ler e anotar). Para ouvir, mande o print para o Claude no chat e peça o <b>MusicXML</b>; depois abra o MusicXML aqui.</p>
+    <div class="voz-box" style="margin-top:14px;padding:12px;border-radius:14px;background:var(--card2,#f2f2f7)">
+      <h3 style="margin:0 0 4px">📄 Ler PDF, print ou foto de partitura</h3>
+      <p class="note" style="margin:0 0 8px">O Claude lê as notas da partitura e o app reescreve para o instrumento e o tom escolhidos acima. Depois confira com ▶ Ouvir. Precisa de internet e da sua chave do Claude (⚙️ abaixo).</p>
+      <label class="file">📄 Abrir PDF, print ou foto da partitura<input type="file" id="ocrArq" accept="application/pdf,.pdf,image/*" multiple></label>
+      <label>Qual parte ler (se tiver várias pautas)<input id="ocrParte" placeholder="ex.: Trompete 1, Voz, Violino… (vazio = a de cima)"></label>
+      <div class="meter"><div id="ocrNivel"></div></div>
+      <div id="ocrStatus" class="est-status"></div>
+      <details id="ocrConfig" class="acervo"><summary><b>⚙️ Chave do Claude</b></summary>
+        <p class="note">Crie a chave em <b>console.anthropic.com</b> › API Keys (a conta precisa ter crédito; cada leitura custa pouco). Ela fica guardada só neste aparelho.</p>
+        <input id="ocrChave" type="password" placeholder="cole aqui: sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <label>Leitura<select id="ocrModelo"><option value="claude-sonnet-5-5">Normal (mais barata)</option><option value="claude-opus-5-5">Mais precisa (partituras difíceis)</option></select></label>
+        <div class="btns"><button class="b" id="ocrSalvarChave">Salvar chave</button><button class="b b2" id="ocrApagarChave">Apagar chave</button></div>
+      </details>
+    </div>
+    <label class="file">📸 Guardar print ou foto na Minha biblioteca (como PDF)<input type="file" id="partFoto" accept="image/*" multiple></label>
     <div id="scoreMsg" style="color:var(--verm);font-size:14px"></div>
   </section>
 
@@ -2752,7 +2765,7 @@ async function openScore(file) {
       if (!path) path = Object.keys(zip.files).find(n => /\.(xml|musicxml)$/i.test(n) && !/^META-INF/.test(n));
       text = await zip.file(path).async('string');
     } else if (/\.pdf$/i.test(file.name) || /^image\//.test(file.type)) {
-      msg('PDF e foto ainda não são lidos aqui. Exporte a partitura como MusicXML no MuseScore/Sibelius, ou mande o PDF para o Claude no chat.');
+      msg(''); if (window.lerPartituraClaude) window.lerPartituraClaude([file]);
       return;
     } else text = await file.text();
     const m = parseMusicXML(text);
@@ -6764,6 +6777,143 @@ window.bibAnaliseLivre = analiseLivre; // para testes
     a.onchange = e => { const f = e.target.files[0]; e.target.value = ''; tirarMelodia(f); };
     document.getElementById('vozOuvir').onclick = ouvirVoz;
     document.getElementById('vozSalvar').onclick = salvarVoz;
+  });
+})();
+</script>
+<script>
+// ---------- 📄 Ler PDF / foto de partitura (leitura pelo Claude, com a chave do próprio usuário) ----------
+(function () {
+  const $ = id => document.getElementById(id);
+  const CHAVE = 'transpositor.claudeChave', MOD = 'transpositor.claudeModelo';
+  const PROMPT = `Você é um leitor de partituras (OMR) muito cuidadoso. Leia a partitura anexada e transcreva UMA parte (uma pauta), nota por nota, compasso por compasso.
+
+Qual parte: {PARTE}
+
+Responda SOMENTE com um JSON (sem texto antes ou depois), neste formato:
+{"titulo":"...","instrumento":"nome escrito na pauta ou ''","transposicao":-2,"clave":"sol","armadura":-1,"menor":false,"compasso":[4,4],"andamento":90,
+ "compassos":[[["C5",4],["D5",4],["E5",8,"t"]],[["E5",4],["r",4],["G4",2],["A4",2],["Bb4",4]]],
+ "duvidas":"compassos ou trechos que ficaram incertos, ou ''"}
+
+Regras:
+- "armadura": número de sustenidos (positivo) ou bemóis (negativo) da armadura escrita no início da pauta.
+- "transposicao": semitons do ESCRITO para o SOM REAL do instrumento da pauta: trompete/clarinete/flugelhorn/sax soprano em Si♭ = -2; sax tenor/clarone = -14; sax alto/barítono em Mi♭ = -9 / -21; trompa em Fá = -7; violão/contrabaixo = -12; flauta, violino, voz, piano, trombone, tuba, cello, viola = 0. Se a pauta não diz o instrumento, use 0.
+- Notas: letra + acidente + oitava, com C4 = Dó central, como estão ESCRITAS na pauta (sem transpor). Acidentes: "#", "##", "b", "bb", "n" (bequadro). Escreva SEMPRE o acidente que vale de fato para a nota (armadura, acidente do compasso e ligaduras), ex.: com armadura de 2 bemóis, todo Si é "Bb".
+- Clave de Fá ou de Dó: converta a altura corretamente (informe "clave":"fa"/"do"), as notas continuam sendo a altura real escrita.
+- Duração em semicolcheias: semibreve 16, mínima pontuada 12, mínima 8, semínima pontuada 6, semínima 4, colcheia pontuada 3, colcheia 2, semicolcheia 1. Quiálteras: aproxime mantendo a soma do tempo (ex.: tercina de colcheias = 1,2,1 ou 2,1,1).
+- Pausas: ["r",duração]. Pausa de compasso inteiro ou compassos de espera com número: repita um compasso só com a pausa inteira para CADA compasso contado (ex.: espera de 8 = 8 compassos de pausa).
+- Nota ligada (ligadura de prolongamento) para a próxima: terceiro item "t".
+- Acordes ou divisi (duas notas juntas): use só a nota de CIMA. Ignore notas pequenas (cue) e apojaturas.
+- Ritornelos, casas 1/2 e D.S.: transcreva na ordem em que aparecem impressos, sem repetir (não desdobre).
+- Cada compasso deve somar exatamente o tempo do compasso (ex.: 4/4 = 16; 6/8 = 12; 3/4 = 12). Anacruse: o 1º compasso pode ser menor.
+- Ignore letras, cifras e anotações escritas à mão por cima; leia as notas impressas.
+- "andamento": semínimas por minuto se houver indicação, senão null.`;
+
+  function midi(s) {
+    const m = /^([A-Ga-g])(##|bb|#|b|n|x)?(-?\d)$/.exec(String(s).trim());
+    if (!m) return undefined;
+    const pc = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1].toUpperCase()];
+    const alt = { '#': 1, '##': 2, x: 2, b: -1, bb: -2, n: 0 }[m[2] || 'n'] || 0;
+    return (+m[3] + 1) * 12 + pc + alt;
+  }
+  function paraModelo(j) {
+    const chrom = Math.round(+j.transposicao || 0);
+    const [beats, beatType] = Array.isArray(j.compasso) && j.compasso.length === 2 ? j.compasso.map(Number) : [4, 4];
+    const cheio = beats * 16 / beatType, errados = [];
+    const measures = (j.compassos || []).map((c, i) => {
+      const notas = [];
+      for (const n of c || []) {
+        if (!Array.isArray(n)) continue;
+        const d = Math.max(1, Math.round(+n[1] || 0));
+        if (n[0] === 'r' || n[0] == null) { notas.push({ m: null, d }); continue; }
+        const w = midi(n[0]); if (w == null) { notas.push({ m: null, d }); continue; }
+        notas.push({ m: w + chrom, d, tie: n[2] === 't' });
+      }
+      const soma = notas.reduce((a, n) => a + n.d, 0);
+      if (soma !== cheio && !(i === 0 && soma < cheio)) { errados.push(i + 1); if (soma < cheio) notas.push({ m: null, d: cheio - soma }); }
+      return notas;
+    });
+    const fifths = transposeFifths(Math.max(-7, Math.min(7, Math.round(+j.armadura || 0))), chrom);
+    return { model: { title: j.titulo || '', fifths, minor: !!j.menor, beats, beatType, tempo: +j.andamento || null, measures }, errados, duvidas: j.duvidas || '' };
+  }
+  const b64 = buf => { let s = '', u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  async function imagemJpeg(f) {
+    const bmp = await createImageBitmap(f), esc = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * esc); cv.height = Math.round(bmp.height * esc);
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bmp, 0, 0, cv.width, cv.height);
+    return b64(await (await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.9))).arrayBuffer());
+  }
+  async function lerPartitura(files) {
+    files = [...files].filter(Boolean); if (!files.length) return;
+    const stEl = $('ocrStatus'), bar = $('ocrNivel');
+    const prog = (p, m) => { bar.style.width = Math.round(p * 100) + '%'; if (m) stEl.textContent = m; };
+    const chave = (localStorage.getItem(CHAVE) || '').trim();
+    if (!chave) { const d = $('ocrConfig'); if (d) d.open = true; stEl.textContent = 'Falta a chave do Claude: cole a chave em "⚙️ Chave do Claude" e toque em Salvar.'; return; }
+    try {
+      prog(0.03, 'Preparando a partitura…');
+      const conteudo = [];
+      for (const f of files) {
+        if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+          if (f.size > 30e6) throw new Error('PDF grande demais (máx. 30 MB). Mande só as páginas da música.');
+          conteudo.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b64(await f.arrayBuffer()) } });
+        } else conteudo.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await imagemJpeg(f) } });
+      }
+      const parte = ($('ocrParte').value || '').trim() || 'a pauta de cima (a primeira); se houver uma parte de trompete, leia a de trompete';
+      conteudo.push({ type: 'text', text: PROMPT.replace('{PARTE}', parte) });
+      prog(0.08, 'Enviando para o Claude ler…');
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: localStorage.getItem(MOD) || 'claude-sonnet-5-5', max_tokens: 32000, stream: true, messages: [{ role: 'user', content: conteudo }] })
+      });
+      if (!resp.ok) {
+        let det = ''; try { det = (await resp.json()).error.message; } catch (e) {}
+        throw new Error(resp.status === 401 ? 'chave inválida — confira a chave copiada' : resp.status === 402 || /credit|billing/i.test(det) ? 'sem crédito na conta da Anthropic' : resp.status === 429 ? 'muitas leituras seguidas; espere um minuto' : `erro ${resp.status} ${det}`);
+      }
+      const rd = resp.body.getReader(), dec = new TextDecoder(); let buf = '', texto = '';
+      for (;;) {
+        const { done, value } = await rd.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let k; while ((k = buf.indexOf('\n')) >= 0) {
+          const ln = buf.slice(0, k).trim(); buf = buf.slice(k + 1);
+          if (!ln.startsWith('data:')) continue;
+          let ev; try { ev = JSON.parse(ln.slice(5)); } catch (e) { continue; }
+          if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') {
+            texto += ev.delta.text;
+            const nc = (texto.match(/\]\]/g) || []).length;
+            prog(Math.min(0.95, 0.1 + nc * 0.01), `Lendo a partitura… ${nc} compasso${nc === 1 ? '' : 's'}`);
+          } else if (ev.type === 'error') throw new Error(ev.error && ev.error.message || 'erro na leitura');
+        }
+      }
+      const a = texto.indexOf('{'), b = texto.lastIndexOf('}');
+      if (a < 0 || b < a) throw new Error('a resposta não veio no formato esperado');
+      const { model, errados, duvidas } = paraModelo(JSON.parse(texto.slice(a, b + 1)));
+      if (!model.measures.length) throw new Error('nenhum compasso reconhecido');
+      const nome = files[0].name.replace(/\.[^.]+$/, '');
+      $('titulo').value = model.title || nome;
+      try { st.src = 'xml'; } catch (e) {}
+      setModel(model, 'Partitura lida do ' + (files.length > 1 ? files.length + ' arquivos' : files[0].name));
+      prog(1, `Pronto: ${model.measures.length} compassos lidos.` + (errados.length ? ` Confira os compassos ${errados.slice(0, 12).join(', ')}${errados.length > 12 ? '…' : ''} (o tempo não fechou).` : '') + (duvidas ? ' Dúvidas da leitura: ' + duvidas : '') + ' Ouça com ▶ Ouvir para conferir.');
+      if ($('result')) $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) {
+      bar.style.width = '0';
+      stEl.textContent = 'Não consegui ler: ' + (e.message || e) + (/fetch|network|Load failed/i.test(String(e)) ? ' (sem internet?)' : '');
+    }
+  }
+  window.lerPartituraClaude = lerPartitura;
+  window.addEventListener('DOMContentLoaded', () => {
+    if (!$('ocrArq')) return;
+    $('ocrArq').onchange = e => { const f = [...e.target.files]; e.target.value = ''; lerPartitura(f); };
+    $('ocrChave').value = localStorage.getItem(CHAVE) ? '••••••••' + localStorage.getItem(CHAVE).slice(-4) : '';
+    $('ocrModelo').value = localStorage.getItem(MOD) || 'claude-sonnet-5-5';
+    $('ocrModelo').onchange = () => localStorage.setItem(MOD, $('ocrModelo').value);
+    $('ocrSalvarChave').onclick = () => {
+      const v = $('ocrChave').value.trim();
+      if (!v || v.startsWith('••')) { $('ocrStatus').textContent = 'Cole a chave (começa com sk-ant-).'; return; }
+      if (!/^sk-ant-/.test(v)) { $('ocrStatus').textContent = 'Essa não parece uma chave da Anthropic (começa com sk-ant-).'; return; }
+      localStorage.setItem(CHAVE, v); $('ocrChave').value = '••••••••' + v.slice(-4); $('ocrStatus').textContent = 'Chave salva neste aparelho. Agora é só abrir o PDF.';
+      $('ocrConfig').open = false;
+    };
+    $('ocrApagarChave').onclick = () => { localStorage.removeItem(CHAVE); $('ocrChave').value = ''; $('ocrStatus').textContent = 'Chave apagada deste aparelho.'; };
   });
 })();
 </script>
