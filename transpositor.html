@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261208145346';</script>
+<script>window.APP_VERSAO = '20261208153412';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -2953,7 +2953,8 @@ window.addEventListener('DOMContentLoaded', () => {
   $('btnPartCulto').onclick = async () => {
     const svg = document.querySelector('#score svg'); if (!svg || !window.mandarParaCulto) return;
     const titulo = $('titulo').value.trim() || (st.model && st.model.title) || 'Partitura transposta';
-    try { toast('Preparando a partitura…'); await window.mandarParaCulto({ titulo, dados: await window.svgParaPdf(svg, titulo) }); }
+    try { toast('Preparando a partitura…'); let xml = null; try { const { view, instr } = currentView(); xml = toMusicXML(view, titulo, instr); } catch (e) {}
+      await window.mandarParaCulto({ titulo, dados: await window.svgParaPdf(svg, titulo, xml) }); }
     catch (e) { toast('Não consegui gerar a partitura: ' + (e.message || e)); }
   };
   $('btnCifraCulto').onclick = async () => {
@@ -4610,14 +4611,33 @@ function abrirFontes(fontes, docs, pag, tarefa) {
 function fecharDocs() { L.docs.forEach(d => { try { d.destroy(); } catch (e) {} }); L.docs = []; L.fontes = []; }
 // ▶ no leitor: ouvir como se toca a página aberta. Cifra melódica (notas em letras no texto do PDF) vira partitura na
 // hora, sem internet; partitura em pauta vai para a leitura do Claude (chave do aparelho). O resultado abre em Transpor.
+// Só para CIFRA MELÓDICA de coletânea (linhas de notas com "|" entre os compassos). Partitura em pauta com o nome
+// das notas embaixo NÃO entra aqui: o texto não tem o ritmo e a partitura sairia deformada.
 async function notasDoTexto(texto, titulo) {
-  if (!texto || texto.split('\n').filter(l => isNoteLine(l)).length < 2) return null;
+  const ls = (texto || '').split('\n').filter(l => isNoteLine(l));
+  if (ls.length < 2 || ls.filter(l => l.includes('|')).length < 2) return null;
   try { return lettersToModel(texto, 'Bb', titulo); } catch (e) { return null; }
+}
+// PDF feito pelo app (ou preparado no PC) leva as notas exatas num anexo MusicXML: toca igual à partitura, com o ritmo
+async function notasEmbutidas(doc) {
+  let at = null; try { at = await doc.getAttachments(); } catch (e) { return null; }
+  for (const [k, a] of Object.entries(at || {})) {
+    if (!a || !a.content || !/\.(musicxml|xml)$/i.test(a.filename || k)) continue;
+    try { const m = parseMusicXML(new TextDecoder().decode(a.content)); if (m.measures.some(ms => ms.length)) return m; } catch (e) {}
+  }
+  return null;
 }
 async function ouvirPaginaAberta() {
   const f = L.fontes[L.pag - 1];
   if (!f || f.tipo !== 'pdf' || !f.doc) { toastB('Esta página não é de PDF: abra a partitura em PDF para ouvir.'); return; }
   const titulo = (L.tituloDoc || 'Partitura').replace(/\.[^.]+$/, '') + (totalPag() > 1 ? ` (pág. ${L.pag})` : '');
+  const emb = await notasEmbutidas(f.doc);
+  if (emb) {
+    fecharLeitor(); tab('partitura'); $('titulo').value = emb.title || titulo;
+    setModel(emb, 'Notas guardadas no PDF: ' + (emb.title || titulo));
+    toastB('▶ Toque em Ouvir: é a partitura exata, com o ritmo.');
+    return;
+  }
   const page = await f.doc.getPage(f.n);
   let texto = ''; try { texto = await textoComLayout(page); } catch (e) {}
   const m = await notasDoTexto(texto, titulo);
@@ -4650,6 +4670,7 @@ window.notasDoPdfSemClaude = async (file) => {
   await prepararPdf();
   const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
   try {
+    const emb = await notasEmbutidas(doc); if (emb) { emb.title = emb.title || file.name.replace(/\.[^.]+$/, ''); return emb; }
     if (doc.numPages > 4) return null;
     const partes = []; for (let i = 1; i <= doc.numPages; i++) partes.push(await textoComLayout(await doc.getPage(i)));
     return await notasDoTexto(partes.join('\n'), file.name.replace(/\.[^.]+$/, ''));
@@ -5932,7 +5953,7 @@ async function mandarParaCulto(o) {   // o = { titulo, texto } (cifra) | { titul
   toastB(`"${o.titulo}" foi para a Lista de hoje (aba Culto) e ficou guardado no acervo.`);
 }
 // Partitura desenhada (SVG do abcjs) → PDF A4; corta as páginas numa faixa branca entre os sistemas
-async function svgParaPdf(svg, titulo) {
+async function svgParaPdf(svg, titulo, xml) {
   await carregarLib('pdflib');
   const W = 1240, A4 = Math.round(W * 1.4142), mg = 60;
   const clone = svg.cloneNode(true), vb = svg.viewBox && svg.viewBox.baseVal;
@@ -5957,6 +5978,8 @@ async function svgParaPdf(svg, titulo) {
     const P = out.addPage([595.28, 841.89]); P.drawImage(jpg, { x: 0, y: 0, width: 595.28, height: 841.89 });
     y0 = y1;
   }
+  // as notas exatas vão junto, num anexo MusicXML: o ▶ do leitor toca a partitura com o ritmo, sem ler a imagem
+  if (xml) try { await out.attach(new TextEncoder().encode(xml), 'notas.musicxml', { mimeType: 'application/vnd.recordare.musicxml+xml', description: 'Notas desta partitura (o Transpositor toca por aqui)' }); } catch (e) {}
   return (await out.save()).buffer;
 }
 window.mandarParaCulto = mandarParaCulto;
