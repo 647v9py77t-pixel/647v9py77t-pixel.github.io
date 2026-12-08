@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261208105033';</script>
+<script>window.APP_VERSAO = '20261208111105';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -559,6 +559,7 @@ body.aula-aberta{overflow:hidden}
 .ex-opc{margin:8px 0;border:1px solid var(--borda);border-radius:10px;padding:2px 10px}
 @media (prefers-color-scheme:dark){.hoje-mais>summary,.ex-opc>summary,.drone-box>summary{color:var(--h2)}}
 #estDesafios summary{list-style:none;cursor:pointer}#estDesafios summary::-webkit-details-marker{display:none}
+.ct-opc{margin:4px 0 2px 18px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.ct-opc small{color:var(--sub)}.ct-opc-on{font-size:.85em;color:#15803d}
 </style>
 </head>
 <body>
@@ -5874,9 +5875,10 @@ function notaLouvor(e, titulo) {
 // Melhor arquivo da nuvem para o louvor (cifra = true/false); considera o nome da pasta do hino
 const soLetras = s => ' ' + normal(s).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
 // cifra = o nome do arquivo diz "cifra" e não é parte de trompete (pasta "cifras" com partes de sopro não conta)
-function nvMelhor(e, cifra) {
-  if (!NV.itens.length) return null;
-  const local = nvJaLocal(), frase = e.nome ? soLetras(e.nome) : null; let b = null, bn = 0;
+// Arquivos da nuvem que servem para o louvor (cifra = só melódica), do melhor para o pior (nota ≥ 1,5)
+function nvOpcoes(e, cifra) {
+  if (!NV.itens.length) return [];
+  const local = nvJaLocal(), frase = e.nome ? soLetras(e.nome) : null, out = [];
   for (const n of NV.itens) {
     const k = nvTipo(n);
     if (n.g === 'e' || n.g === 'm' || n.g === 'a' || local.has(n.i) || (cifra ? k !== 'mel' : k)) continue;   // cifra = só melódica
@@ -5886,10 +5888,13 @@ function nvMelhor(e, cifra) {
     let v = Math.max(notaLouvor(e, tit), notaLouvor(e, pasta + ' ' + tit) - 0.5);
     if (frase && soLetras(tit).includes(frase)) v += 0.3;
     if (/trompete|trumpet|\bsib\b|\bbb\b/.test(normal(tit))) v += 0.2;   // prefere a parte de trompete
-    if (v > bn) { bn = v; b = n; }
+    if (v >= 1.5) out.push({ n, v });
   }
-  return bn >= 1.5 ? b : null;
+  return out.sort((a, b) => b.v - a.v).map(x => x.n);
 }
+const nvMelhor = (e, cifra) => nvOpcoes(e, cifra)[0] || null;
+// Todas as opções do louvor (o Lucas escolhe): partituras (tons e versões diferentes) e cifras melódicas
+// (uma por coletânea: antiga, nova, Palmares…). Cada opção: { m | nv, pag, rot, confira }.
 async function acharLouvor(e) {
   const pool = AC.meta.filter(m => grupoDe(m) !== 'estudo');
   const pal = palavrasDe(e.nome), reNum = e.num ? new RegExp('(^|[^0-9])' + e.num + '(?![0-9])') : null;
@@ -5905,9 +5910,21 @@ async function acharLouvor(e) {
     if (okNum && acertos >= Math.ceil(pal.length / 2)) return 1;
     return 0;
   };
-  const melhorArq = lista => { let b = null, bn = 0; for (const m of lista) { const n = nota(m); if (n > bn) { bn = n; b = m; } } return b; };
-  const dentro = async lista => {
-    const q = e.num || normal(e.nome); if (!q || !lista.length) return null;
+  // arquivos cujo nome é o louvor (os de nota mais alta; nota ≥ 2)
+  const peloNome = lista => { const c = lista.map(m => ({ m, n: nota(m) })).filter(x => x.n >= 2).sort((a, b) => b.n - a.n); return c.map(x => ({ m: x.m, pag: null, rot: x.m.titulo })); };
+  // cifra melódica: o trecho do louvor (do título até o próximo título, seguindo na página seguinte) tem de ter as
+  // notas (sequência "D C# B A"); louvor que na coletânea só tem a letra não vem (o Lucas pediu: só o que tem cifra)
+  const RE_TIT = /(?:^|\s)\d{1,4}\s*[-–]\s*[A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ ,!?'’.()-]{4,}/g;
+  const temNotas = x => {
+    const pgs = AC.cru[x.m.id] || []; let seg = (pgs[x.pag - 1] || '').slice(x.pos);
+    RE_TIT.lastIndex = 8; const prox = RE_TIT.exec(seg);
+    if (prox) seg = seg.slice(0, prox.index);
+    else if (pgs[x.pag]) { const nx = pgs[x.pag]; RE_TIT.lastIndex = 0; const p2 = RE_TIT.exec(nx); seg += ' ' + (p2 ? nx.slice(0, p2.index) : nx); }
+    return (seg.match(RE_MEL_PG) || []).length >= 1;
+  };
+  // dentro dos PDFs: a melhor página de CADA arquivo (uma opção por coletânea)
+  const dentro = async (lista, soComNotas) => {
+    const q = e.num || normal(e.nome); if (!q || !lista.length) return [];
     let { achados } = await buscarNoTexto(q, lista, $('ctStatus'));
     achados = achados.filter(x => x.tipoPag !== 'acordes');
     // número + nome: a página tem de ter também o nome (o "36" sozinho aparece em outros hinos e índices)
@@ -5917,16 +5934,20 @@ async function acharLouvor(e) {
       if (comNome.length) achados = comNome;
       else if (e.nome) achados = (await buscarNoTexto(normal(e.nome), lista, $('ctStatus'))).achados.filter(x => x.tipoPag !== 'acordes');
     }
-    const r = achados[0]; if (!r) return null;
-    return { m: r.m, pag: r.pag, confira: r.pos > 150 };
+    if (soComNotas) achados = achados.filter(temNotas);
+    const vistos = new Set(), out = [];
+    for (const r of achados) { if (vistos.has(r.m.id)) continue; vistos.add(r.m.id); out.push({ m: r.m, pag: r.pag, rot: `${r.m.titulo}, pág. ${r.pag}`, confira: r.pos > 150 }); }
+    return out;
   };
-  const partArq = melhorArq(pool.filter(m => !tipoCifra(m) && m.tipo === 'pdf'));
-  const cifArq = melhorArq(pool.filter(ehMelodica));
-  // no aparelho pelo nome → na nuvem pelo nome → no aparelho dentro dos PDFs
-  const nvP = !partArq && nvMelhor(e, false), nvC = !cifArq && nvMelhor(e, true);
-  const part = partArq ? { m: partArq, pag: null } : nvP ? { nv: nvP, pag: null } : await dentro(pool.filter(m => !tipoCifra(m) && m.tipo === 'pdf'));
-  const cif = cifArq ? { m: cifArq, pag: null } : nvC ? { nv: nvC, pag: null } : await dentro(pool.filter(ehMelodica));
-  return { part, cif };
+  const daNuvem = lista => lista.map(n => ({ nv: n, pag: null, rot: '☁️ ' + n.n.replace(/\.[^.]+$/, '') }));
+  const partPool = pool.filter(m => !tipoCifra(m) && m.tipo === 'pdf'), cifPool = pool.filter(ehMelodica);
+  // partituras: pelo nome (aparelho + nuvem); se nenhuma, dentro dos PDFs
+  let parts = peloNome(partPool).concat(daNuvem(nvOpcoes(e, false)));
+  if (!parts.length) parts = await dentro(partPool, false);
+  // cifras melódicas: arquivo com o nome do louvor + a página de cada coletânea que tem as notas + nuvem pelo nome
+  const cifNome = peloNome(cifPool), jaC = new Set(cifNome.map(x => x.m.id));
+  const cifs = cifNome.concat((await dentro(cifPool.filter(m => !jaC.has(m.id)), true)), daNuvem(nvOpcoes(e, true)));
+  return { parts: parts.slice(0, 6), cifs: cifs.slice(0, 6) };
 }
 // Item achado na nuvem: baixa agora (fica no aparelho para o culto). Sem login: devolve 'login'.
 async function trazerDaNuvem(x) {
@@ -5940,28 +5961,51 @@ async function ctMontarDaLista() {
   if (!louvores.length) { st.innerHTML = '<p class="note">Não achei nenhum louvor no texto. Escreva um por linha (número e/ou nome).</p>'; return; }
   if (!AC.meta.length && !NV.itens.length) { st.innerHTML = '<p class="note">O acervo está vazio: entre com o Google (☁️ no topo da aba) ou sincronize as pastas em 📚 Acervo, no fim desta aba.</p>'; return; }
   if (CT.lista.itens.length && !confirm(`A lista de hoje já tem ${CT.lista.itens.length} itens. Trocar pela lista colada? (Cancelar = acrescentar no fim)`)) {} else CT.lista.itens = [];
-  const linhas = []; let precisaLogin = 0;
+  const linhas = [], extras = []; let precisaLogin = 0;
   for (let i = 0; i < louvores.length; i++) {
     const e = louvores[i];
     st.innerHTML = `<p class="note">Procurando ${i + 1} de ${louvores.length}: ${esc(e.orig)}…</p>`;
-    let { part, cif } = await acharLouvor(e);
-    part = await trazerDaNuvem(part); cif = await trazerDaNuvem(cif);
+    const { parts, cifs } = await acharLouvor(e);
+    // a 1ª de cada vai para a lista; as outras ficam como opção (+) no relatório
+    let part = await trazerDaNuvem(parts[0]), cif = await trazerDaNuvem(cifs[0]);
     if (part === 'login' || cif === 'login') {
       precisaLogin++; if (part === 'login') part = null; if (cif === 'login') cif = null;
       if (!part && !cif) { linhas.push(`<li class="nv">☁️ <b>${esc(e.orig)}</b>: está na nuvem — entre com o Google e monte de novo</li>`); continue; }
     }
     const titulo = e.num && e.nome ? `${e.num} · ${e.nome}` : e.nome || `Nº ${e.num}`;
-    if (part) { const it = await itemDoAcervo(part.m.id, part.pag, titulo); if (it) CT.lista.itens.push(it); }
-    if (cif) { const it = await itemDoAcervo(cif.m.id, cif.pag, titulo + ' (melódica)'); if (it) CT.lista.itens.push(it); }
+    const ult = { p: null, c: null };   // último item de cada tipo: a opção extra entra logo depois do seu tipo
+    if (part) { const it = await itemDoAcervo(part.m.id, part.pag, titulo); if (it) { CT.lista.itens.push(it); ult.p = it.id; } }
+    if (cif) { const it = await itemDoAcervo(cif.m.id, cif.pag, titulo + ' (melódica)'); if (it) { CT.lista.itens.push(it); ult.c = it.id; } }
     const conf = (part && part.confira) || (cif && cif.confira);
+    const opc = (lista, escolhida, tipo) => lista.length < 2 ? '' : `<div class="ct-opc"><small>${tipo} (${lista.length}):</small> ` + lista.map((o, k) => {
+      if (o === escolhida || (k === 0 && escolhida)) return `<span class="ct-opc-on">✓ ${esc(o.rot)}</span>`;
+      const k2 = tipo.startsWith('Cifra') ? 'c' : 'p';
+      extras.push({ o, titulo: titulo + (k2 === 'c' ? ' (melódica)' : ''), apos: () => ult[k2] || ult.p || ult.c, marca: id => { ult[k2] = id; } });
+      return `<button class="b b2 mini" data-opc="${extras.length - 1}">+ ${esc(o.rot)}</button>`;
+    }).join(' ') + '</div>';
     linhas.push(!part && !cif ? `<li class="er">⚠️ <b>${esc(e.orig)}</b>: não tem cifra melódica nem partitura no acervo</li>`
-      : `<li>${conf ? '🔍' : '✅'} <b>${esc(e.orig)}</b>: ${[part && 'partitura' + (part.pag ? ` (${esc(part.m.titulo)}, pág. ${part.pag})` : ''), cif && 'cifra melódica' + (cif.pag ? ` (${esc(cif.m.titulo)}, pág. ${cif.pag})` : '')].filter(Boolean).join(' + ')}${conf ? ' — confira se é o louvor certo' : ''}</li>`);
+      : `<li>${conf ? '🔍' : '✅'} <b>${esc(e.orig)}</b>: ${[part && 'partitura' + (part.pag ? ` (${esc(part.m.titulo)}, pág. ${part.pag})` : ''), cif && 'cifra melódica' + (cif.pag ? ` (${esc(cif.m.titulo)}, pág. ${cif.pag})` : '')].filter(Boolean).join(' + ')}${conf ? ' — confira se é o louvor certo' : ''}` +
+        opc(parts, parts[0], 'Partituras') + opc(cifs, cifs[0], 'Cifras melódicas') + '</li>');
   }
   await ctSalvar(); ctDesenharLista();
   const faltam = linhas.filter(l => l.includes('class="er"')).length;
-  st.innerHTML = `<div class="ac-dentro-tit">${louvores.length - faltam} de ${louvores.length} louvores encontrados${faltam ? ` · ${faltam} sem cifra melódica nem partitura` : ''}</div><ul class="ct-relat">${linhas.join('')}</ul>` +
+  st.innerHTML = `<div class="ac-dentro-tit">${louvores.length - faltam} de ${louvores.length} louvores encontrados${faltam ? ` · ${faltam} sem cifra melódica nem partitura` : ''}</div>` +
+    (extras.length ? '<p class="note">Onde tem mais de uma opção, a 1ª já está na lista; toque em <b>+</b> para pôr outra logo depois (e tire a que não quiser com ✕ na lista).</p>' : '') +
+    `<ul class="ct-relat">${linhas.join('')}</ul>` +
     (precisaLogin ? `<p class="note">☁️ ${precisaLogin} louvor${precisaLogin > 1 ? 'es estão' : ' está'} na nuvem. <button class="b mini" data-nvlogin>Entrar com Google</button></p>` : '');
   const bl = st.querySelector('[data-nvlogin]'); if (bl) bl.onclick = nvEntrar;
+  // + opção: entra logo depois da escolha do mesmo louvor
+  st.querySelectorAll('[data-opc]').forEach(b => b.onclick = async () => {
+    const x = extras[+b.dataset.opc]; b.disabled = true; b.textContent = '⏳';
+    const o = await trazerDaNuvem(x.o);
+    if (!o || o === 'login') { b.disabled = false; b.textContent = o === 'login' ? '☁️ entre com o Google' : '✕ não baixou'; if (o === 'login') nvEntrar(); return; }
+    // nome com a origem, para diferenciar na lista (ex.: "· Coletânea cifrada em Bb (antiga)")
+    const origem = o.m.titulo.replace(/^\d+\s*-\s*/, '').replace(/\s*-\s*parte\s*\d.*$/i, '');
+    const it = await itemDoAcervo(o.m.id, o.pag, x.titulo + ' · ' + origem); if (!it) return;
+    const iAp = CT.lista.itens.findIndex(y => y.id === x.apos());
+    CT.lista.itens.splice(iAp >= 0 ? iAp + 1 : CT.lista.itens.length, 0, it); x.marca(it.id);
+    await ctSalvar(); ctDesenharLista(); b.textContent = '✓ ' + x.o.rot;
+  });
 }
 
 // ---------- Nuvem: todo o material do Google Drive, baixado sob demanda ----------
