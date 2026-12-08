@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261208102733';</script>
+<script>window.APP_VERSAO = '20261208105033';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -732,12 +732,13 @@ body.aula-aberta{overflow:hidden}
     <div class="meter"><div id="nivel"></div></div>
     <div id="status"></div>
     <div class="voz-box" style="margin-top:16px;padding:12px;border-radius:14px;background:var(--card2,#f2f2f7)">
-      <h3 style="margin:0 0 4px">🎤 Melodia da voz (louvor com banda)</h3>
-      <p class="note" style="margin:0 0 8px">Escolha o vídeo ou o áudio do louvor: o app separa a voz dos instrumentos aqui no aparelho e escreve a melodia para o trompete. Na primeira vez ele baixa o separador (~170 MB, uma vez só — use Wi-Fi). Deixe o app aberto enquanto separa.</p>
-      <label class="file">🎤 Escolher vídeo ou áudio do louvor<input type="file" id="vozArq" accept="audio/*,video/*"></label>
+      <h3 style="margin:0 0 4px">🎹 Melodia do piano ou da voz (louvor com banda)</h3>
+      <p class="note" style="margin:0 0 8px">Escolha o vídeo ou o áudio do louvor: o app separa o instrumento escolhido aqui no aparelho e escreve a melodia para o trompete. No piano ele pega a <b>linha de cima</b> (a melodia da mão direita, no meio dos acordes). Na primeira vez baixa o separador (piano ~270 MB, voz ~170 MB, uma vez só — use Wi-Fi). Deixe o app aberto enquanto separa.</p>
+      <label>Tirar a melodia de<select id="vozAlvo"><option value="piano">🎹 Piano — a melodia de cima</option><option value="voz">🎤 Voz — quem canta</option></select></label>
+      <label class="file">🎬 Escolher vídeo ou áudio do louvor<input type="file" id="vozArq" accept="audio/*,video/*"></label>
       <div class="meter"><div id="vozNivel"></div></div>
       <div id="vozStatus" class="est-status"></div>
-      <div class="btns" id="vozBts" hidden><button class="b b2" id="vozOuvir">▶ Ouvir a voz separada</button><button class="b b2" id="vozSalvar">💾 Salvar a voz (WAV)</button></div>
+      <div class="btns" id="vozBts" hidden><button class="b b2" id="vozOuvir">▶ Ouvir o que foi separado</button><button class="b b2" id="vozSalvar">💾 Salvar o separado (WAV)</button></div>
     </div>
     <h3 style="margin:16px 0 0">Tirar de uma gravação do aparelho</h3>
     <div class="abrir-arq">
@@ -6642,7 +6643,9 @@ window.bibAnaliseLivre = analiseLivre; // para testes
   const VZ = {
     ORT: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/',
     MODELO: 'https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx',
-    CACHE: 'transpositor-modelos', sess: null, prov: '', voz: null, nome: ''
+    // HTDemucs 6 partes (MIT), cópia própria para WebGPU: entrada mix [1,2,343980] → partes [1,6,2,343980]; piano = 5
+    MODELO_PIANO: 'https://huggingface.co/kramp/htdemucs-6s-webgpu-onnx/resolve/main/htdemucs_6s.onnx',
+    CACHE: 'transpositor-modelos', sess: null, sessUrl: '', prov: '', voz: null, nome: '', alvo: 'piano'
   };
   const SR = 44100, NFFT = 4096, HOP = 1024, SEG = 343980, BINS = 2048, FR = 336, OVL = 0.25, VOZ_T = 3;
   // --- FFT (radix-2), STFT/iSTFT e reflexão: iguais ao demucs-web ---
@@ -6705,20 +6708,21 @@ window.bibAnaliseLivre = analiseLivre; // para testes
     return new Promise((ok, err) => { const s = document.createElement('script'); s.src = VZ.ORT + 'ort.webgpu.min.js';
       s.onload = () => window.ort ? ok(window.ort) : err(new Error('ONNX Runtime não carregou')); s.onerror = () => err(new Error('sem internet para baixar o separador')); document.head.appendChild(s); });
   }
-  async function modelo(prog) {
-    let cache = null; try { cache = await caches.open(VZ.CACHE); const r = await cache.match(VZ.MODELO); if (r) return await r.arrayBuffer(); } catch (e) {}
-    const res = await fetch(VZ.MODELO); if (!res.ok) throw new Error('não consegui baixar o separador (' + res.status + ')');
+  async function modelo(prog, url) {
+    let cache = null; try { cache = await caches.open(VZ.CACHE); const r = await cache.match(url); if (r) return await r.arrayBuffer(); } catch (e) {}
+    const res = await fetch(url); if (!res.ok) throw new Error('não consegui baixar o separador (' + res.status + ')');
     const tot = +res.headers.get('Content-Length') || 172e6, rd = res.body.getReader(), partes = []; let n = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; partes.push(value); n += value.length; prog(n / tot, `Baixando o separador (só na 1ª vez): ${Math.round(n / 1048576)} de ${Math.round(tot / 1048576)} MB`); }
     const blob = new Blob(partes);
-    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); if (cache) await cache.put(VZ.MODELO, new Response(blob)); } catch (e) {}
+    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); if (cache) await cache.put(url, new Response(blob)); } catch (e) {}
     return await blob.arrayBuffer();
   }
-  async function sessao(prog) {
-    if (VZ.sess) return VZ.sess;
+  async function sessao(prog, url) {
+    if (VZ.sess && VZ.sessUrl === url) return VZ.sess;
+    if (VZ.sess) { try { await VZ.sess.release(); } catch (e) {} VZ.sess = null; }   // um separador por vez na memória
     const ort = await carregarOrt();
     ort.env.wasm.wasmPaths = VZ.ORT; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
-    const buf = await modelo(prog);
+    const buf = await modelo(prog, url); VZ.sessUrl = url;
     prog(1, 'Preparando o separador…');
     const tentar = navigator.gpu ? [['webgpu'], ['wasm']] : [['wasm']];
     let ult = null;
@@ -6737,8 +6741,9 @@ window.bibAnaliseLivre = analiseLivre; // para testes
   }
   function reamostrar(x, de) { if (de === SR) return x; const n = Math.floor(x.length * SR / de), o = new Float32Array(n), k = de / SR;
     for (let i = 0; i < n; i++) { const p = i * k, j = Math.floor(p), f = p - j; o[i] = (x[j] || 0) * (1 - f) + (x[j + 1] || 0) * f; } return o; }
-  async function separar(L, R, prog) {
-    const s = await sessao(prog), ort = window.ort, n = L.length, passo = Math.floor(SEG * (1 - OVL)), nseg = Math.max(1, Math.ceil((n - SEG) / passo) + 1);
+  async function separar(L, R, prog, alvo) {
+    const piano = alvo === 'piano', PARTE = piano ? 5 : VOZ_T, rotulo = piano ? 'Separando o piano' : 'Separando a voz';
+    const s = await sessao(prog, piano ? VZ.MODELO_PIANO : VZ.MODELO), ort = window.ort, n = L.length, passo = Math.floor(SEG * (1 - OVL)), nseg = Math.max(1, Math.ceil((n - SEG) / passo) + 1);
     const oL = new Float32Array(n), oR = new Float32Array(n), pes = new Float32Array(n); let k = 0; const t0 = Date.now();
     for (let ini = 0; ini < n; ini += passo) {
       const fim = Math.min(ini + SEG, n), len = fim - ini, sL = new Float32Array(SEG), sR = new Float32Array(SEG);
@@ -6749,20 +6754,101 @@ window.bibAnaliseLivre = analiseLivre; // para testes
       const out = await s.run(feeds); let tm = null, tsh = null, fq = null;
       for (const nm of s.outputNames) { const t = out[nm]; if (t.dims.length === 4 && t.dims[2] === 2) { tm = t.data; tsh = t.dims; } else if (t.dims.length === 5 && t.dims[2] === 4) fq = t.data; }
       if (!tm) throw new Error('resposta inesperada do separador');
-      const amos = tsh[3], bT = VOZ_T * tsh[2] * amos, fqv = fq ? espectroParaSom(fq, VOZ_T) : null;
+      const amos = tsh[3], bT = PARTE * tsh[2] * amos, fqv = fq ? espectroParaSom(fq, PARTE) : null;
       for (let i = 0; i < len; i++) {
         const w = Math.min(i / (passo * 0.5), 1, (len - i) / (passo * 0.5));
         oL[ini + i] += (tm[bT + i] + (fqv ? fqv[0][i] : 0)) * w; oR[ini + i] += (tm[bT + amos + i] + (fqv ? fqv[1][i] : 0)) * w; pes[ini + i] += w;
       }
       for (const nm of s.outputNames) try { out[nm].dispose && out[nm].dispose(); } catch (er) {}
       k++; const seg = (Date.now() - t0) / k / 1000, falta = Math.round(seg * (nseg - k));
-      prog(k / nseg, `Separando a voz… ${Math.round(k / nseg * 100)}%` + (k < nseg ? ` · falta ~${falta >= 60 ? Math.round(falta / 60) + ' min' : falta + ' s'}` : ''));
+      prog(k / nseg, `${rotulo}… ${Math.round(k / nseg * 100)}%` + (k < nseg ? ` · falta ~${falta >= 60 ? Math.round(falta / 60) + ' min' : falta + ' s'}` : ''));
       await new Promise(r => setTimeout(r, 0));
       if (fim >= n) break;
     }
     for (let i = 0; i < n; i++) if (pes[i] > 0) { oL[i] /= pes[i]; oR[i] /= pes[i]; }
     return { L: oL, R: oR };
   }
+  // ---------- 🎹 Linha de cima do piano: a melodia (mão direita) no meio dos acordes ----------
+  // A cada 20 ms acha as notas que estão soando (soma dos harmônicos de cada nota; tira a nota achada e procura
+  // a próxima, até 6) e fica com a MAIS AGUDA, que no piano de louvor é a melodia. Depois junta em notas
+  // (troca de nota ou novo ataque na mesma nota) e devolve [{m (MIDI som real), t0, t1}] em segundos.
+  /*LINHA_DE_CIMA_INI*/
+  function linhaDeCima(x, sr) {
+    // mono a ~22 kHz
+    let fs = sr, s = x; if (sr > 30000) { const k = Math.round(sr / 22050), n = Math.floor(x.length / k); s = new Float32Array(n); for (let i = 0; i < n; i++) { let a = 0; for (let j = 0; j < k; j++) a += x[i * k + j]; s[i] = a / k; } fs = sr / k; }
+    const N = 4096, H = Math.round(fs * 0.02), nf = Math.max(0, Math.floor((s.length - N) / H) + 1), w = new Float32Array(N);
+    for (let i = 0; i < N; i++) w[i] = 0.5 * (1 - Math.cos(2 * Math.PI * i / N));
+    const P0 = 52, P1 = 93, NP = P1 - P0 + 1, bin = f => f * N / fs;
+    const re = new Float32Array(N), im = new Float32Array(N), buf = new Float32Array(N), M = new Float32Array(N / 2), M0 = new Float32Array(N / 2);
+    const top = new Int16Array(nf).fill(-1), amp = new Float32Array(nf), salMax = new Float32Array(nf);
+    const sal = new Float32Array(NP), soou = new Uint8Array(nf * NP); let atk = 0;   // força do ataque da nota de cima atual
+    const fund0 = b => { const c = Math.round(bin(440 * Math.pow(2, (b + P0 - 69) / 12))); let v = 0; for (let d = -1; d <= 1; d++) v = Math.max(v, M0[c + d] || 0); return v; };   // fundamental no espectro original
+    const pico = (f) => { const b = bin(f), i = Math.round(b); let v = 0; for (let d = -1; d <= 1; d++) { const j = i + d; if (j > 0 && j < N / 2) v = Math.max(v, M[j]); } return v; };
+    const saliencia = () => { for (let p = 0; p < NP; p++) { const f0 = 440 * Math.pow(2, (p + P0 - 69) / 12); let v = 0, g = 1; for (let h = 1; h <= 6; h++) { if (h * f0 > fs / 2 - 50) break; v += g * pico(h * f0); g *= 0.8; } sal[p] = v; } };
+    // volume de cada quadro: silêncio (abaixo de 6% do volume forte do trecho) nem entra na análise
+    const rms = new Float32Array(nf); for (let f = 0; f < nf; f++) { let e = 0; const o = f * H + N / 4; for (let i = 0; i < N / 2; i += 2) e += s[o + i] * s[o + i]; rms[f] = Math.sqrt(e / (N / 4)); }
+    const ordR = Array.from(rms).sort((a, b) => a - b), refR = ordR[Math.floor(ordR.length * 0.95)] || 1;
+    for (let f = 0; f < nf; f++) {
+      if (rms[f] < 0.06 * refR) { top[f] = -1; atk = 0; continue; }
+      const o = f * H; for (let i = 0; i < N; i++) buf[i] = s[o + i] * w[i];
+      fftc(re, im, buf, null, N, false);
+      let pk = 0; for (let k = 0; k < N / 2; k++) { M[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]); if (M[k] > pk) pk = M[k]; }
+      M0.set(M); saliencia(); let s1 = 0, alto = -1; const achadas = [];
+      for (let it = 0; it < 6; it++) {
+        let b = 0; for (let p = 1; p < NP; p++) if (sal[p] > sal[b]) b = p;
+        if (it === 0) { s1 = sal[b]; salMax[f] = s1; } else if (sal[b] < 0.35 * s1) break;
+        const f0 = 440 * Math.pow(2, (b + P0 - 69) / 12);
+        // a fundamental precisa existir; se a nota fica oitava/12ª/15ª acima de outra já achada, tem de ser forte (não é só harmônico)
+        if (pico(f0) >= 0.12 * pk) achadas.push([b, fund0(b)]);
+        // tira só o que esta nota explica (a fundamental inteira; os harmônicos até 0,55^h da fundamental):
+        // a melodia uma oitava acima de uma nota do acorde (Ré5 sobre Ré4) continua aparecendo
+        const a1 = pico(f0);
+        for (let h = 1; h <= 10; h++) { const c = Math.round(bin(h * f0)), lim = h === 1 ? Infinity : a1 * Math.pow(0.55, h - 1); for (let d = -2; d <= 2; d++) { const j = c + d; if (j > 0 && j < N / 2) M[j] = Math.max(0, M[j] - lim); } }
+        saliencia();
+      }
+      for (const [b] of achadas) soou[f * NP + b] = 1;   // quem soou neste quadro (para corrigir oitava depois)
+      // a mais aguda que não seja só harmônico (2º a 8º harmônico: oitava, 12ª, 15ª, 17ª, 19ª, 22ª acima) de outra nota mais forte achada no mesmo quadro
+      achadas.sort((x, y) => y[0] - x[0]);
+      for (const [b, a] of achadas) { if (achadas.some(([q, aq]) => [12, 19, 24, 28, 31, 36].includes(b - q) && a < 0.6 * aq)) continue; alto = b; amp[f] = a; break; }
+      // nota longa da melodia ainda soando (mais fraca) quando o acorde de baixo ataca: continua sendo a linha de cima
+      const ant = f ? top[f - 1] : -1;
+      if (ant >= 0 && alto >= 0 && ant - (alto + P0) > 2) { const fa = 440 * Math.pow(2, (ant - 69) / 12), b0 = Math.round(bin(fa)); let v = 0; for (let d = -1; d <= 1; d++) v = Math.max(v, M0[b0 + d] || 0); if (atk >= 0.1 * pk && v >= 0.3 * atk && v >= 0.04 * pk) { alto = ant - P0; amp[f] = v; } }
+      top[f] = alto >= 0 ? alto + P0 : -1;
+      atk = top[f] >= 0 && top[f] === ant ? Math.max(atk, amp[f]) : amp[f];
+    }
+    // silêncio: quadro com pouca energia comparado ao trecho
+    const ord = Array.from(salMax).sort((a, b) => a - b), ref = ord[Math.floor(ord.length * 0.95)] || 1;
+    for (let f = 0; f < nf; f++) if (salMax[f] < 0.06 * ref) top[f] = -1;
+    // mediana de 5 quadros tira piscadas
+    const med = new Int16Array(nf);
+    for (let f = 0; f < nf; f++) { const v = []; for (let d = -2; d <= 2; d++) { const g = f + d; if (g >= 0 && g < nf) v.push(top[g]); } v.sort((a, b) => a - b); med[f] = v[v.length >> 1]; }
+    // notas: muda a altura, ou a mesma nota ataca de novo (amplitude da fundamental sobe forte)
+    const notas = []; let ini = -1;
+    const fecha = (fim) => { if (ini >= 0 && med[ini] >= 0 && (fim - ini) * H / fs >= 0.07) notas.push({ m: med[ini], t0: ini * H / fs, t1: fim * H / fs }); };
+    for (let f = 0; f <= nf; f++) {
+      const novo = f === nf || med[f] !== (ini >= 0 ? med[ini] : -2) || (f > 1 && med[f] >= 0 && amp[f] > 1.8 * Math.max(amp[f - 1], amp[f - 2]) && f - ini > 4);
+      if (novo) { fecha(f); ini = f < nf ? f : -1; }
+    }
+    // oitava: piano com 2º harmônico forte às vezes vira a oitava de cima. Se a nota salta mais de uma quinta e a oitava
+    // de baixo também soou nela (e fica perto da vizinha), usa a de baixo; melodia anda por graus, não pula oitava e volta.
+    const ouviu = (n, p) => { const b = p - P0; if (b < 0 || b >= NP) return false; const f0 = Math.round(n.t0 * fs / H), f1 = Math.round(n.t1 * fs / H); let c = 0, t = 0; for (let f = f0; f < f1 && f < nf; f++) { t++; c += soou[f * NP + b]; } return t && c / t >= 0.5; };
+    for (let i = 0; i < notas.length; i++) {
+      const n = notas[i], viz = [notas[i - 1], notas[i + 1]].filter(Boolean).map(v => v.m); if (!viz.length) continue;
+      const longe = x => Math.min(...viz.map(v => Math.abs(x - v)));
+      if (longe(n.m) > 7 && longe(n.m - 12) <= 7 && ouviu(n, n.m - 12)) n.m -= 12;
+    }
+    return notas;
+  }
+  // melodia achada → som limpo (senoide), para o leitor de notas do app escrever a partitura sem errar
+  function sintetizar(notas, sr) {
+    const fim = notas.length ? notas[notas.length - 1].t1 + 0.3 : 0.5, out = new Float32Array(Math.ceil(fim * sr));
+    notas.forEach((n, i) => {
+      const f = 440 * Math.pow(2, (n.m - 69) / 12), a = Math.floor(n.t0 * sr), prox = notas[i + 1] ? notas[i + 1].t0 : n.t1, b = Math.floor(Math.min(n.t1, prox - 0.03) * sr);
+      for (let k = a; k < b; k++) { const t = (k - a) / sr, env = Math.min(1, t / 0.008, (b - k) / sr / 0.02); out[k] += 0.35 * env * Math.sin(2 * Math.PI * f * t); }
+    });
+    return out;
+  }
+  /*LINHA_DE_CIMA_FIM*/
   // --- WAV para salvar / ouvir ---
   function wav(L, R) {
     const n = L.length, b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
@@ -6775,14 +6861,14 @@ window.bibAnaliseLivre = analiseLivre; // para testes
   let tocando = null;
   function ouvirVoz() {
     const b = document.getElementById('vozOuvir');
-    if (tocando) { try { tocando.pause(); } catch (e) {} tocando = null; b.textContent = '▶ Ouvir a voz separada'; return; }
+    if (tocando) { try { tocando.pause(); } catch (e) {} tocando = null; b.textContent = '▶ Ouvir o que foi separado'; return; }
     if (!VZ.voz) return;
     if (!VZ.url) VZ.url = URL.createObjectURL(wav(VZ.voz.L, VZ.voz.R));
-    tocando = new Audio(VZ.url); tocando.onended = () => { tocando = null; b.textContent = '▶ Ouvir a voz separada'; };
+    tocando = new Audio(VZ.url); tocando.onended = () => { tocando = null; b.textContent = '▶ Ouvir o que foi separado'; };
     tocando.play(); b.textContent = '■ Parar';
   }
   async function salvarVoz() {
-    if (!VZ.voz) return; const f = new File([wav(VZ.voz.L, VZ.voz.R)], (VZ.nome || 'louvor') + ' - voz.wav', { type: 'audio/wav' });
+    if (!VZ.voz) return; const f = new File([wav(VZ.voz.L, VZ.voz.R)], (VZ.nome || 'louvor') + (VZ.alvo === 'piano' ? ' - piano.wav' : ' - voz.wav'), { type: 'audio/wav' });
     if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: f.name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
   }
@@ -6792,6 +6878,7 @@ window.bibAnaliseLivre = analiseLivre; // para testes
     const prog = (p, msg) => { bar.style.width = Math.round(Math.min(1, p) * 100) + '%'; if (msg) st.textContent = msg; };
     bts.hidden = true; VZ.voz = null; if (VZ.url) { URL.revokeObjectURL(VZ.url); VZ.url = null; }
     VZ.nome = file.name.replace(/\.[^.]+$/, '');
+    const alvo = VZ.alvo = (document.getElementById('vozAlvo') || {}).value === 'voz' ? 'voz' : 'piano';
     try {
       if (typeof keepAwake === 'function') keepAwake(true);
       prog(0, 'Lendo o arquivo…');
@@ -6799,25 +6886,41 @@ window.bibAnaliseLivre = analiseLivre; // para testes
       if (sr !== SR) { L = reamostrar(L, sr); R = R === L ? L : reamostrar(R, sr); }
       const max = 8 * 60 * SR;
       if (L.length > max) { L = L.subarray(0, max); R = R.subarray(0, max); toast && toast('Arquivo longo: usei só os primeiros 8 minutos'); }
-      const voz = await separar(L, R, prog);
+      const voz = await separar(L, R, prog, alvo);
       VZ.voz = voz; bts.hidden = false;
       const mono = new Float32Array(voz.L.length); for (let i = 0; i < mono.length; i++) mono[i] = (voz.L[i] + voz.R[i]) / 2;
-      prog(1, `Voz separada (${VZ.prov === 'webgpu' ? 'placa de vídeo' : 'processador'}). Escrevendo a melodia…`);
+      const quem = alvo === 'piano' ? 'Piano' : 'Voz';
+      prog(1, `${quem} separado (${VZ.prov === 'webgpu' ? 'placa de vídeo' : 'processador'}). Escrevendo a melodia…`);
       const t = document.getElementById('titulo'); if (t && !t.value) t.value = VZ.nome;
-      window.__faixaForcada = [75, 1100];   // voz: do baixo à soprano
-      analyze(mono, SR, null, 'Melodia da voz: ' + file.name, document.getElementById('autoBpm').checked);
-      st.textContent = 'Pronto. Confira a melodia ouvindo (▶ Ouvir) e compare com a voz separada.';
+      if (alvo === 'piano') {
+        // piano toca acordes: pega a linha de cima e manda um som limpo dela para o leitor de notas do app
+        await new Promise(r => setTimeout(r, 0));
+        let eP = 0, eM = 0; for (let i = 0; i < mono.length; i += 4) { eP += mono[i] * mono[i]; const m = (L[i] + R[i]) / 2; eM += m * m; }
+        if (eP < 0.015 * eM) throw new Error('quase não tem piano nesse vídeo (o separador achou ' + Math.round(eP / eM * 100) + '% do som). Para melodia cantada, escolha 🎤 Voz');
+        const notas = linhaDeCima(mono, SR);
+        if (!notas.length) throw new Error('não achei piano tocando nesse trecho');
+        window.__faixaForcada = [150, 2000];
+        analyze(sintetizar(notas, 22050), 22050, null, 'Melodia do piano: ' + file.name, document.getElementById('autoBpm').checked);
+        st.textContent = `Pronto: ${notas.length} notas da linha de cima do piano. Confira ouvindo (▶ Ouvir) e compare com o piano separado.`;
+      } else {
+        window.__faixaForcada = [75, 1100];   // voz: do baixo à soprano
+        analyze(mono, SR, null, 'Melodia da voz: ' + file.name, document.getElementById('autoBpm').checked);
+        st.textContent = 'Pronto. Confira a melodia ouvindo (▶ Ouvir) e compare com a voz separada.';
+      }
     } catch (e) {
       const m = String(e && e.message || e);
       st.textContent = /memory|memória|allocation|out of/i.test(m) ? 'Faltou memória no aparelho. Feche outros apps e tente um trecho menor (corte o vídeo no app Fotos).'
-        : 'Não consegui separar a voz: ' + m + '. Verifique a internet na primeira vez (o separador precisa ser baixado).';
+        : /quase não tem piano|não achei piano/.test(m) ? 'Não deu: ' + m + '.'
+        : `Não consegui separar ${VZ.alvo === 'piano' ? 'o piano' : 'a voz'}: ` + m + '. Verifique a internet na primeira vez (o separador precisa ser baixado).';
       bar.style.width = '0';
     } finally { if (typeof keepAwake === 'function') keepAwake(false); }
   }
-  window.vozSeparador = { tirarMelodia, ouvirVoz, salvarVoz, _VZ: VZ, _separar: separar };
+  window.vozSeparador = { tirarMelodia, ouvirVoz, salvarVoz, _VZ: VZ, _separar: separar, _linhaDeCima: linhaDeCima, _sintetizar: sintetizar };
   window.addEventListener('DOMContentLoaded', () => {
     const a = document.getElementById('vozArq'); if (!a) return;
     a.onchange = e => { const f = e.target.files[0]; e.target.value = ''; tirarMelodia(f); };
+    const sel = document.getElementById('vozAlvo');   // lembra a escolha (padrão: piano)
+    if (sel) { try { sel.value = localStorage.getItem('tp_vozAlvo') || 'piano'; } catch (e) {} sel.onchange = () => { try { localStorage.setItem('tp_vozAlvo', sel.value); } catch (e) {} }; }
     document.getElementById('vozOuvir').onclick = ouvirVoz;
     document.getElementById('vozSalvar').onclick = salvarVoz;
   });
