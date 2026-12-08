@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261208111105';</script>
+<script>window.APP_VERSAO = '20261208140518';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -733,9 +733,8 @@ body.aula-aberta{overflow:hidden}
     <div class="meter"><div id="nivel"></div></div>
     <div id="status"></div>
     <div class="voz-box" style="margin-top:16px;padding:12px;border-radius:14px;background:var(--card2,#f2f2f7)">
-      <h3 style="margin:0 0 4px">🎹 Melodia do piano ou da voz (louvor com banda)</h3>
-      <p class="note" style="margin:0 0 8px">Escolha o vídeo ou o áudio do louvor: o app separa o instrumento escolhido aqui no aparelho e escreve a melodia para o trompete. No piano ele pega a <b>linha de cima</b> (a melodia da mão direita, no meio dos acordes). Na primeira vez baixa o separador (piano ~270 MB, voz ~170 MB, uma vez só — use Wi-Fi). Deixe o app aberto enquanto separa.</p>
-      <label>Tirar a melodia de<select id="vozAlvo"><option value="piano">🎹 Piano — a melodia de cima</option><option value="voz">🎤 Voz — quem canta</option></select></label>
+      <h3 style="margin:0 0 4px">🎤🎹 Melodia do louvor (voz e piano)</h3>
+      <p class="note" style="margin:0 0 8px">Escolha o vídeo ou o áudio do louvor: o app separa a <b>voz</b> e o <b>piano</b> aqui no aparelho e escreve a melodia para o trompete — a do canto, e nas partes sem canto (introdução, interlúdios) a linha de cima do piano. Na primeira vez baixa o separador (~270 MB, uma vez só — use Wi-Fi). Deixe o app aberto enquanto separa.</p>
       <label class="file">🎬 Escolher vídeo ou áudio do louvor<input type="file" id="vozArq" accept="audio/*,video/*"></label>
       <div class="meter"><div id="vozNivel"></div></div>
       <div id="vozStatus" class="est-status"></div>
@@ -820,6 +819,7 @@ Aquilo que fui não sou mais,"></textarea>
       <label>Velocidade<select id="playVel"><option value="0.5">50% (bem devagar)</option><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.25">125%</option></select></label>
       <label>Som<select id="playSom"><option value="metal">Trompete / metal</option><option value="suave">Suave (flauta)</option></select></label>
       <label class="chk" style="flex:1 1 100%"><input type="checkbox" id="playClique"> Metrônomo junto</label>
+      <label class="chk" style="flex:1 1 100%"><input type="checkbox" id="cifraNaPart" checked> Cifra embaixo de cada nota (o nome da nota na partitura)</label>
     </div>
     <div class="btns"><button class="b" id="btnPlay">▶ Ouvir</button><button class="b b2" id="btnStop">■</button><button class="b b2" id="btnXML">Baixar MusicXML</button><button class="b b2" id="btnPrint">Imprimir / PDF</button></div>
     <button class="b" id="btnPartCulto" style="width:100%;margin-top:8px">➕ Mandar para o Culto (Lista de hoje)</button>
@@ -932,9 +932,12 @@ function detectKey(notes) { // notes: [{m,d}]
   const last = [...notes].reverse().find(n => n.m != null);
   if (last) h[mod(last.m, 12)] += 0.25 * h.reduce((a, b) => a + b, 0); // nota final costuma ser a tônica
   let best = { r: -2, fifths: 0, minor: false };
+  // notas que ficam FORA da escala pesam contra o tom (ex.: melodia com Ré e Sol naturais não é Si maior, é Si menor)
+  const tot = h.reduce((a, b) => a + b, 0) || 1, ESC_M = [0, 2, 4, 5, 7, 9, 11], ESC_m = [0, 2, 3, 5, 7, 8, 10, 11];
+  const fora = (rot, esc) => rot.reduce((a, v, i) => a + (esc.includes(i) ? 0 : v), 0) / tot;
   for (let t = 0; t < 12; t++) {
     const rot = h.map((_, i) => h[mod(i + t, 12)]);
-    const rM = corr(rot, PMAJ), rm = corr(rot, PMIN);
+    const rM = corr(rot, PMAJ) - 1.5 * fora(rot, ESC_M), rm = corr(rot, PMIN) - 1.5 * fora(rot, ESC_m);
     if (rM > best.r) best = { r: rM, fifths: FIFTHS_BY_PC[t], minor: false };
     if (rm > best.r) best = { r: rm, fifths: FIFTHS_BY_PC[mod(t + 3, 12)], minor: true };
   }
@@ -991,16 +994,20 @@ function abcPitch(s) {
   let p = s.oct >= 5 ? s.L.toLowerCase() + "'".repeat(s.oct - 5) : s.L + ','.repeat(4 - s.oct);
   return p;
 }
-function toABC(view, title, instrNome) {
+// opts.cifra: escreve embaixo de cada nota o nome dela (cifra melódica), alinhado nota a nota
+function toABC(view, title, instrNome, opts) {
+  const cifra = !!(opts && opts.cifra);
   const f = view.fifthsW;
   const meter = view.beats ? `${view.beats}/${view.beatType}` : 'none';
   const beam = view.beatType === 8 && view.beats % 3 === 0 ? 6 : 4;
   let abc = `X:1\nT:${title || 'Sem título'}\nC:${instrNome}\nM:${meter}\nL:1/16\n`;
+  if (cifra) abc += '%%vocalfont Helvetica 11 bold\n';
   if (view.tempo) abc += `Q:1/4=${Math.round(view.tempo)}\n`;
   abc += `K:${MAJ_NAME[f]}\n`;
   const ka = keyAlters(f);
+  let sil = [], linha = [], prevTie = false;   // nomes das notas do compasso e da linha (cifra embaixo)
   view.measures.forEach((ms, i) => {
-    const state = {}; let pos = 0, out = '';
+    const state = {}; let pos = 0, out = ''; sil = [];
     ms.forEach(n => {
       const cs = chunks(n.d);
       cs.forEach((c, j) => {
@@ -1013,11 +1020,16 @@ function toABC(view, title, instrNome) {
           if (s.alt !== cur) { acc = s.alt === 1 ? '^' : s.alt === -1 ? '_' : s.alt === 2 ? '^^' : s.alt === -2 ? '__' : '='; state[k] = s.alt; }
           out += acc + abcPitch(s) + (c === 1 ? '' : c);
           if (j < cs.length - 1 || n.tie) out += '-';
+          // nome só no ataque; continuação de ligadura leva "*" (o abcjs também dá sílaba a ela)
+          if (cifra) sil.push(j === 0 && !prevTie ? letterName(s, true) : '*');
         }
         pos += c;
       });
+      prevTie = n.m != null && !!n.tie;
     });
-    abc += out + (i === view.measures.length - 1 ? ' |]' : ' |');
+    const ult = i === view.measures.length - 1;
+    abc += out + (ult ? ' |]' : ' |');
+    if (cifra) { linha.push(sil.join(' ')); if (i % 4 === 3 || ult) { abc += '\nw: ' + linha.join(' | ') + '\n'; linha = []; return; } }
     abc += (i % 4 === 3) ? '\n' : ' ';
   });
   return abc;
@@ -1604,7 +1616,22 @@ function quantize(notes, bpm, grid, t0) {
   return flat;
 }
 
-if (typeof module !== 'undefined') module.exports = { cifraParaTrompete, lerMidi, melodiaDoMidi, exercicioDoHino, notasGuia, surdinaOn, yin, avaliar, detectTempo, fifthsOfName, INSTR, spell, letterName, detectKey, toMeasures, writtenView, shiftToTarget, toABC, toLetters, parseMusicXML, toMusicXML, lettersToModel, transporTexto, guessTomAcordes, guessTomNotas, analyzeAudio, quantize, keyName, MAJ_NAME, transposeFifths, barUnitsOf, flatten, isNoteLine };
+// Melodia cantada por homens e mulheres juntos (oitavas diferentes) ou voz + piano: cada nota vai para a
+// oitava da frase em volta (mediana das 5 notas antes e 5 depois). Salto de oitava "sozinho" vira a nota certa.
+function dobrarOitavas(flat) {
+  const ix = flat.map((n, i) => n.m == null ? -1 : i).filter(i => i >= 0);
+  for (let volta = 0; volta < 2; volta++) ix.forEach((i, k) => {
+    const viz = ix.slice(Math.max(0, k - 5), k).concat(ix.slice(k + 1, k + 6)).map(j => flat[j].m).sort((a, b) => a - b);
+    if (viz.length < 3) return; const med = viz[viz.length >> 1];
+    while (flat[i].m - med > 7) flat[i].m -= 12; while (med - flat[i].m > 7) flat[i].m += 12;
+  });
+  // frase inteira uma oitava abaixo (só os homens cantando): traz para perto da altura geral da melodia
+  const todas = ix.map(i => flat[i].m).sort((a, b) => a - b), mg = todas[todas.length >> 1];
+  ix.forEach(i => { while (flat[i].m < mg - 9) flat[i].m += 12; while (flat[i].m > mg + 12) flat[i].m -= 12; });
+  return flat;
+}
+
+if (typeof module !== 'undefined') module.exports = { dobrarOitavas, cifraParaTrompete, lerMidi, melodiaDoMidi, exercicioDoHino, notasGuia, surdinaOn, yin, avaliar, detectTempo, fifthsOfName, INSTR, spell, letterName, detectKey, toMeasures, writtenView, shiftToTarget, toABC, toLetters, parseMusicXML, toMusicXML, lettersToModel, transporTexto, guessTomAcordes, guessTomNotas, analyzeAudio, quantize, keyName, MAJ_NAME, transposeFifths, barUnitsOf, flatten, isNoteLine };
 </script>
 <script>// ===== Exercícios de estudo diário (trompete em Si♭) =====
 // Tudo em altura ESCRITA para trompete (w = MIDI escrito; som real = w - 2).
@@ -2375,7 +2402,7 @@ function render() {
   const { view, shift, instr } = currentView();
   const I = INSTR[instr];
   const title = $('titulo').value || m.title || 'Sem título';
-  const abc = toABC(view, title, I.nome);
+  const abc = toABC(view, title, I.nome, { cifra: !!($('cifraNaPart') && $('cifraNaPart').checked) });
   stop(); st.vis = (ABCJS.renderAbc('score', abc, { responsive: 'resize', paddingleft: 0, paddingright: 0, paddingtop: 0 }) || [])[0];
   $('letras').textContent = toLetters(view);
   const somReal = keyName(transposeFifths(m.fifths, shift), m.minor);
@@ -2522,6 +2549,7 @@ function analyze(data, sr, t0, label, auto) {
   w.onmessage = e => {
     if (e.data.p != null) { status(`Analisando… ${Math.round(e.data.p * 100)}%`); return; }
     const flat = e.data.flat;
+    if (dobrar && flat.length) dobrarOitavas(flat);   // voz/piano separados: sem pulos de oitava
     if (auto) { bpm = Math.round(e.data.bpm); $('bpm').value = bpm; }
     if (!flat.length) { status('Não reconheci notas. Toque mais perto do microfone, com som firme, uma nota por vez.'); return; }
     const k = detectKey(flat);
@@ -2540,6 +2568,7 @@ function analyze(data, sr, t0, label, auto) {
   };
   const FAIXAS = { grave: [55, 480], media: [110, 800], aguda: [190, 1500] };
   const faixa = window.__faixaForcada || FAIXAS[($('linhaFaixa') || {}).value] || null; window.__faixaForcada = null;
+  const dobrar = !!window.__dobrarOitavas; window.__dobrarOitavas = false;
   w.postMessage({ data, sr, bpm, grid, t0, auto: !!auto, surd: surdinaOn(), faixa });
 }
 function status(s) { $('status').textContent = s; }
@@ -2862,6 +2891,9 @@ window.addEventListener('DOMContentLoaded', () => {
   ['playVel', 'playSom', 'playClique'].forEach(id => { if ($(id)) $(id).onchange = () => { if (playCtx) play(); }; });
   $('btnXML').onclick = exportXML;
   $('btnPrint').onclick = () => window.print();
+  // cifra embaixo das notas: lembra a escolha (padrão: ligada)
+  { const cb = $('cifraNaPart'); if (cb) { try { cb.checked = localStorage.getItem('tp_cifraNaPart') !== '0'; } catch (e) {}
+    cb.onchange = () => { try { localStorage.setItem('tp_cifraNaPart', cb.checked ? '1' : '0'); } catch (e) {} render(); }; } }
   // Transpor → Culto: a partitura vira PDF e a cifra vira texto, os dois guardados no acervo e postos na Lista de hoje
   $('btnPartCulto').onclick = async () => {
     const svg = document.querySelector('#score svg'); if (!svg || !window.mandarParaCulto) return;
@@ -6785,10 +6817,11 @@ window.bibAnaliseLivre = analiseLivre; // para testes
   }
   function reamostrar(x, de) { if (de === SR) return x; const n = Math.floor(x.length * SR / de), o = new Float32Array(n), k = de / SR;
     for (let i = 0; i < n; i++) { const p = i * k, j = Math.floor(p), f = p - j; o[i] = (x[j] || 0) * (1 - f) + (x[j + 1] || 0) * f; } return o; }
-  async function separar(L, R, prog, alvo) {
-    const piano = alvo === 'piano', PARTE = piano ? 5 : VOZ_T, rotulo = piano ? 'Separando o piano' : 'Separando a voz';
-    const s = await sessao(prog, piano ? VZ.MODELO_PIANO : VZ.MODELO), ort = window.ort, n = L.length, passo = Math.floor(SEG * (1 - OVL)), nseg = Math.max(1, Math.ceil((n - SEG) / passo) + 1);
-    const oL = new Float32Array(n), oR = new Float32Array(n), pes = new Float32Array(n); let k = 0; const t0 = Date.now();
+  // Uma passada do separador de 6 partes devolve VOZ (3) e PIANO (5) juntos, em mono (cabe na memória do iPad).
+  async function separar(L, R, prog) {
+    const PARTES = [VOZ_T, 5], rotulo = 'Separando voz e piano';
+    const s = await sessao(prog, VZ.MODELO_PIANO), ort = window.ort, n = L.length, passo = Math.floor(SEG * (1 - OVL)), nseg = Math.max(1, Math.ceil((n - SEG) / passo) + 1);
+    const sai = PARTES.map(() => new Float32Array(n)), pes = new Float32Array(n); let k = 0; const t0 = Date.now();
     for (let ini = 0; ini < n; ini += passo) {
       const fim = Math.min(ini + SEG, n), len = fim - ini, sL = new Float32Array(SEG), sR = new Float32Array(SEG);
       sL.set(L.subarray(ini, fim)); sR.set(R.subarray(ini, fim));
@@ -6798,19 +6831,43 @@ window.bibAnaliseLivre = analiseLivre; // para testes
       const out = await s.run(feeds); let tm = null, tsh = null, fq = null;
       for (const nm of s.outputNames) { const t = out[nm]; if (t.dims.length === 4 && t.dims[2] === 2) { tm = t.data; tsh = t.dims; } else if (t.dims.length === 5 && t.dims[2] === 4) fq = t.data; }
       if (!tm) throw new Error('resposta inesperada do separador');
-      const amos = tsh[3], bT = PARTE * tsh[2] * amos, fqv = fq ? espectroParaSom(fq, PARTE) : null;
-      for (let i = 0; i < len; i++) {
-        const w = Math.min(i / (passo * 0.5), 1, (len - i) / (passo * 0.5));
-        oL[ini + i] += (tm[bT + i] + (fqv ? fqv[0][i] : 0)) * w; oR[ini + i] += (tm[bT + amos + i] + (fqv ? fqv[1][i] : 0)) * w; pes[ini + i] += w;
-      }
+      const amos = tsh[3];
+      PARTES.forEach((P, j) => {
+        const bT = P * tsh[2] * amos, fqv = fq ? espectroParaSom(fq, P) : null, o = sai[j];
+        for (let i = 0; i < len; i++) {
+          const w = Math.min(i / (passo * 0.5), 1, (len - i) / (passo * 0.5));
+          o[ini + i] += 0.5 * (tm[bT + i] + tm[bT + amos + i] + (fqv ? fqv[0][i] + fqv[1][i] : 0)) * w;
+        }
+      });
+      for (let i = 0; i < len; i++) pes[ini + i] += Math.min(i / (passo * 0.5), 1, (len - i) / (passo * 0.5));
       for (const nm of s.outputNames) try { out[nm].dispose && out[nm].dispose(); } catch (er) {}
       k++; const seg = (Date.now() - t0) / k / 1000, falta = Math.round(seg * (nseg - k));
       prog(k / nseg, `${rotulo}… ${Math.round(k / nseg * 100)}%` + (k < nseg ? ` · falta ~${falta >= 60 ? Math.round(falta / 60) + ' min' : falta + ' s'}` : ''));
       await new Promise(r => setTimeout(r, 0));
       if (fim >= n) break;
     }
-    for (let i = 0; i < n; i++) if (pes[i] > 0) { oL[i] /= pes[i]; oR[i] /= pes[i]; }
-    return { L: oL, R: oR };
+    for (const o of sai) for (let i = 0; i < n; i++) if (pes[i] > 0) o[i] /= pes[i];
+    return { voz: sai[0], piano: sai[1] };
+  }
+  // ---------- Melodia para o trompete: a VOZ é a melodia; onde ninguém canta (introdução, interlúdio, final) entra a linha de cima do PIANO ----------
+  // Devolve um som só (voz onde canta + piano sintetizado onde não canta) para o leitor de notas do app.
+  function juntarVozPiano(voz, notasPiano, sr) {
+    const H = Math.round(sr * 0.05), nf = Math.floor(voz.length / H), rms = new Float32Array(nf);
+    for (let f = 0; f < nf; f++) { let e = 0; for (let i = f * H; i < (f + 1) * H; i += 2) e += voz[i] * voz[i]; rms[f] = Math.sqrt(e / (H / 2)); }
+    const ord = Array.from(rms).sort((a, b) => a - b), ref = ord[Math.floor(ord.length * 0.95)] || 0;
+    const canta = new Uint8Array(nf); for (let f = 0; f < nf; f++) canta[f] = ref > 0 && rms[f] > 0.12 * ref ? 1 : 0;
+    // respiração entre frases (até 1,2 s) continua sendo canto; ruído curto (< 0,3 s) não é canto
+    const tapa = (v, max) => { for (let f = 0; f < nf;) { if (canta[f] !== v) { f++; continue; } let g = f; while (g < nf && canta[g] === v) g++; if (g - f <= max && f > 0 && g < nf) canta.fill(1 - v, f, g); f = g; } };
+    tapa(0, Math.round(1.2 / 0.05)); tapa(1, Math.round(0.3 / 0.05));
+    const fr = t => Math.min(nf - 1, Math.max(0, Math.floor(t * sr / H)));
+    const pn = notasPiano.filter(n => { let c = 0, t = 0; for (let f = fr(n.t0); f <= fr(n.t1); f++) { t++; c += canta[f]; } return c / t < 0.3; });
+    const sint = sintetizar(pn, sr), out = new Float32Array(Math.max(voz.length, sint.length));
+    const g = ref > 0 ? 0.25 / ref : 0;   // voz no mesmo volume do piano sintetizado
+    let gate = 0; const passo = 1 / (0.03 * sr);
+    for (let i = 0; i < voz.length; i++) { const alvo = canta[Math.min(nf - 1, Math.floor(i / H))]; gate += Math.max(-passo, Math.min(passo, alvo - gate)); out[i] = voz[i] * g * gate; }
+    for (let i = 0; i < sint.length; i++) out[i] += sint[i];
+    const tVoz = canta.reduce((a, b) => a + b, 0) * 0.05;
+    return { som: out, notasPiano: pn.length, tVoz };
   }
   // ---------- 🎹 Linha de cima do piano: a melodia (mão direita) no meio dos acordes ----------
   // A cada 20 ms acha as notas que estão soando (soma dos harmônicos de cada nota; tira a nota achada e procura
@@ -6907,12 +6964,12 @@ window.bibAnaliseLivre = analiseLivre; // para testes
     const b = document.getElementById('vozOuvir');
     if (tocando) { try { tocando.pause(); } catch (e) {} tocando = null; b.textContent = '▶ Ouvir o que foi separado'; return; }
     if (!VZ.voz) return;
-    if (!VZ.url) VZ.url = URL.createObjectURL(wav(VZ.voz.L, VZ.voz.R));
+    if (!VZ.url) { const v = VZ.voz.voz, p = VZ.voz.piano, mx = new Float32Array(v.length); for (let i = 0; i < v.length; i++) mx[i] = v[i] + p[i]; VZ.url = URL.createObjectURL(wav(mx, mx)); }
     tocando = new Audio(VZ.url); tocando.onended = () => { tocando = null; b.textContent = '▶ Ouvir o que foi separado'; };
     tocando.play(); b.textContent = '■ Parar';
   }
   async function salvarVoz() {
-    if (!VZ.voz) return; const f = new File([wav(VZ.voz.L, VZ.voz.R)], (VZ.nome || 'louvor') + (VZ.alvo === 'piano' ? ' - piano.wav' : ' - voz.wav'), { type: 'audio/wav' });
+    if (!VZ.voz) return; const v = VZ.voz.voz, p = VZ.voz.piano; const f = new File([wav(v, p)], (VZ.nome || 'louvor') + ' - voz (esq) e piano (dir).wav', { type: 'audio/wav' });
     if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: f.name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
   }
@@ -6922,7 +6979,6 @@ window.bibAnaliseLivre = analiseLivre; // para testes
     const prog = (p, msg) => { bar.style.width = Math.round(Math.min(1, p) * 100) + '%'; if (msg) st.textContent = msg; };
     bts.hidden = true; VZ.voz = null; if (VZ.url) { URL.revokeObjectURL(VZ.url); VZ.url = null; }
     VZ.nome = file.name.replace(/\.[^.]+$/, '');
-    const alvo = VZ.alvo = (document.getElementById('vozAlvo') || {}).value === 'voz' ? 'voz' : 'piano';
     try {
       if (typeof keepAwake === 'function') keepAwake(true);
       prog(0, 'Lendo o arquivo…');
@@ -6930,41 +6986,40 @@ window.bibAnaliseLivre = analiseLivre; // para testes
       if (sr !== SR) { L = reamostrar(L, sr); R = R === L ? L : reamostrar(R, sr); }
       const max = 8 * 60 * SR;
       if (L.length > max) { L = L.subarray(0, max); R = R.subarray(0, max); toast && toast('Arquivo longo: usei só os primeiros 8 minutos'); }
-      const voz = await separar(L, R, prog, alvo);
-      VZ.voz = voz; bts.hidden = false;
-      const mono = new Float32Array(voz.L.length); for (let i = 0; i < mono.length; i++) mono[i] = (voz.L[i] + voz.R[i]) / 2;
-      const quem = alvo === 'piano' ? 'Piano' : 'Voz';
-      prog(1, `${quem} separado (${VZ.prov === 'webgpu' ? 'placa de vídeo' : 'processador'}). Escrevendo a melodia…`);
+      const sep = await separar(L, R, prog);
+      VZ.voz = sep; bts.hidden = false;
+      prog(1, `Voz e piano separados (${VZ.prov === 'webgpu' ? 'placa de vídeo' : 'processador'}). Escrevendo a melodia…`);
       const t = document.getElementById('titulo'); if (t && !t.value) t.value = VZ.nome;
-      if (alvo === 'piano') {
-        // piano toca acordes: pega a linha de cima e manda um som limpo dela para o leitor de notas do app
-        await new Promise(r => setTimeout(r, 0));
-        let eP = 0, eM = 0; for (let i = 0; i < mono.length; i += 4) { eP += mono[i] * mono[i]; const m = (L[i] + R[i]) / 2; eM += m * m; }
-        if (eP < 0.015 * eM) throw new Error('quase não tem piano nesse vídeo (o separador achou ' + Math.round(eP / eM * 100) + '% do som). Para melodia cantada, escolha 🎤 Voz');
-        const notas = linhaDeCima(mono, SR);
-        if (!notas.length) throw new Error('não achei piano tocando nesse trecho');
-        window.__faixaForcada = [150, 2000];
-        analyze(sintetizar(notas, 22050), 22050, null, 'Melodia do piano: ' + file.name, document.getElementById('autoBpm').checked);
-        st.textContent = `Pronto: ${notas.length} notas da linha de cima do piano. Confira ouvindo (▶ Ouvir) e compare com o piano separado.`;
+      await new Promise(r => setTimeout(r, 0));
+      // quanto de cada parte tem no som original
+      let eV = 0, eP = 0, eM = 0; for (let i = 0; i < L.length; i += 4) { eV += sep.voz[i] * sep.voz[i]; eP += sep.piano[i] * sep.piano[i]; const m = (L[i] + R[i]) / 2; eM += m * m; }
+      const temVoz = eV >= 0.02 * eM, temPiano = eP >= 0.015 * eM;
+      if (!temVoz && !temPiano) throw new Error('não achei voz nem piano nesse arquivo');
+      const notasP = temPiano ? linhaDeCima(sep.piano, SR) : [];
+      let som, srS, msg;
+      if (temVoz) {
+        const j = juntarVozPiano(sep.voz, notasP, SR); som = j.som; srS = SR;
+        msg = `Pronto: melodia da voz (${Math.round(j.tVoz)} s de canto)` + (j.notasPiano ? ` + ${j.notasPiano} notas do piano onde ninguém canta (introdução e interlúdios)` : '') + '.';
       } else {
-        window.__faixaForcada = [75, 1100];   // voz: do baixo à soprano
-        analyze(mono, SR, null, 'Melodia da voz: ' + file.name, document.getElementById('autoBpm').checked);
-        st.textContent = 'Pronto. Confira a melodia ouvindo (▶ Ouvir) e compare com a voz separada.';
+        if (!notasP.length) throw new Error('não achei piano tocando nesse trecho');
+        som = sintetizar(notasP, 22050); srS = 22050; msg = `Pronto: não tem canto, então peguei a linha de cima do piano (${notasP.length} notas).`;
       }
+      window.__faixaForcada = [75, 2000];   // voz (do baixo à soprano) e mão direita do piano
+      window.__dobrarOitavas = true;        // homens e mulheres cantam em oitavas diferentes: uma oitava só
+      analyze(som, srS, null, 'Melodia: ' + file.name, document.getElementById('autoBpm').checked);
+      st.textContent = msg + ' Confira ouvindo (▶ Ouvir o que foi separado).';
     } catch (e) {
       const m = String(e && e.message || e);
       st.textContent = /memory|memória|allocation|out of/i.test(m) ? 'Faltou memória no aparelho. Feche outros apps e tente um trecho menor (corte o vídeo no app Fotos).'
-        : /quase não tem piano|não achei piano/.test(m) ? 'Não deu: ' + m + '.'
-        : `Não consegui separar ${VZ.alvo === 'piano' ? 'o piano' : 'a voz'}: ` + m + '. Verifique a internet na primeira vez (o separador precisa ser baixado).';
+        : /não achei/.test(m) ? 'Não deu: ' + m + '.'
+        : 'Não consegui separar voz e piano: ' + m + '. Verifique a internet na primeira vez (o separador precisa ser baixado).';
       bar.style.width = '0';
     } finally { if (typeof keepAwake === 'function') keepAwake(false); }
   }
-  window.vozSeparador = { tirarMelodia, ouvirVoz, salvarVoz, _VZ: VZ, _separar: separar, _linhaDeCima: linhaDeCima, _sintetizar: sintetizar };
+  window.vozSeparador = { tirarMelodia, ouvirVoz, salvarVoz, _VZ: VZ, _separar: separar, _juntar: juntarVozPiano, _linhaDeCima: linhaDeCima, _sintetizar: sintetizar };
   window.addEventListener('DOMContentLoaded', () => {
     const a = document.getElementById('vozArq'); if (!a) return;
     a.onchange = e => { const f = e.target.files[0]; e.target.value = ''; tirarMelodia(f); };
-    const sel = document.getElementById('vozAlvo');   // lembra a escolha (padrão: piano)
-    if (sel) { try { sel.value = localStorage.getItem('tp_vozAlvo') || 'piano'; } catch (e) {} sel.onchange = () => { try { localStorage.setItem('tp_vozAlvo', sel.value); } catch (e) {} }; }
     document.getElementById('vozOuvir').onclick = ouvirVoz;
     document.getElementById('vozSalvar').onclick = salvarVoz;
   });
