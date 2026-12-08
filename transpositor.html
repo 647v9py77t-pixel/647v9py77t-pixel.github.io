@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261208142453';</script>
+<script>window.APP_VERSAO = '20261208145346';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -568,7 +568,7 @@ body.aula-aberta{overflow:hidden}
   <section class="card cfg">
     <div class="row">
       <div id="instrBox" class="instr-box"><small>Saindo para</small><b id="instrNome">🎺 Trompete em Si♭</b><button class="b b2 mini" id="btnVoltaTp" hidden>Voltar ao trompete</button></div>
-      <label>Tom de destino<select id="alvo"></select></label>
+      <label>Tom que a igreja vai tocar<select id="alvo"></select></label>
     </div>
     <details id="outroInstr" class="outro-instr">
       <summary>Outro instrumento (raro)</summary>
@@ -583,7 +583,7 @@ body.aula-aberta{overflow:hidden}
     <button class="tab" data-t="afinador"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-6"/><circle cx="12" cy="16" r="1.5"/><path d="M3 20h18"/></svg><span>Afinador</span></button>
   </nav>
   <div class="sub-t" id="subTransp" hidden>
-    <button data-s="gravar">🎤 Gravar</button><button data-s="partitura">🎼 Partitura</button><button data-s="cifra">📝 Cifra</button>
+    <button data-s="video">🎬 Vídeo/áudio</button><button data-s="partitura">📄 PDF</button><button data-s="gravar">🎤 Gravar</button><button data-s="cifra">📝 Cifra</button>
   </div>
 
   <section class="pane" id="p_estudo">
@@ -732,15 +732,20 @@ body.aula-aberta{overflow:hidden}
     <div style="margin-top:12px"><button class="b rec-btn" id="btnRec">● Gravar</button></div>
     <div class="meter"><div id="nivel"></div></div>
     <div id="status"></div>
-    <div class="voz-box" style="margin-top:16px;padding:12px;border-radius:14px;background:var(--card2,#f2f2f7)">
-      <h3 style="margin:0 0 4px">🎤🎹 Melodia do louvor (voz e piano)</h3>
-      <p class="note" style="margin:0 0 8px">Escolha o vídeo ou o áudio do louvor: o app separa a <b>voz</b> e o <b>piano</b> aqui no aparelho e escreve a melodia para o trompete — a do canto, e nas partes sem canto (introdução, interlúdios) a linha de cima do piano. Na primeira vez baixa o separador (~270 MB, uma vez só — use Wi-Fi). Deixe o app aberto enquanto separa.</p>
-      <label class="file">🎬 Escolher vídeo ou áudio do louvor<input type="file" id="vozArq" accept="audio/*,video/*"></label>
-      <div class="meter"><div id="vozNivel"></div></div>
-      <div id="vozStatus" class="est-status"></div>
-      <div class="btns" id="vozBts" hidden><button class="b b2" id="vozOuvir">▶ Ouvir o que foi separado</button><button class="b b2" id="vozSalvar">💾 Salvar o separado (WAV)</button></div>
-    </div>
-    <h3 style="margin:16px 0 0">Tirar de uma gravação do aparelho</h3>
+    <p class="note" style="margin-top:10px">Grave você tocando: o app escreve a partitura do que ouviu. Para tirar a melodia de um louvor (vídeo do YouTube, áudio do WhatsApp), use <b>🎬 Vídeo/áudio</b>.</p>
+  </section>
+
+  <section class="card pane" id="p_video">
+    <p class="note" style="margin:0 0 10px">Escolha o vídeo ou o áudio do louvor (Fotos, Arquivos, WhatsApp). O app separa a <b>voz</b> e o <b>piano</b> aqui no aparelho e entrega a partitura pronta: no tom escolhido em cima (<b>Tom que a igreja vai tocar</b>), numa oitava boa para o trompete e com o nome da nota embaixo de cada nota.</p>
+    <label class="file">🎬 Escolher vídeo ou áudio do louvor<input type="file" id="vozArq" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf,.mp4,.mov,.ogg,.opus"></label>
+    <label style="margin-top:8px">Compasso do louvor<select id="vidCompasso"><option value="4/4">4/4 (o mais comum)</option><option value="3/4">3/4 (valsa)</option><option value="6/8">6/8</option><option value="2/4">2/4</option></select></label>
+    <div class="meter"><div id="vozNivel"></div></div>
+    <div id="vozStatus" class="est-status"></div>
+    <div class="btns" id="vozBts" hidden><button class="b b2" id="vozOuvir">▶ Ouvir o que foi separado</button><button class="b b2" id="vozSalvar">💾 Salvar o separado (WAV)</button></div>
+    <details class="acervo" style="margin-top:10px"><summary><b>Dicas</b> — WhatsApp, YouTube, primeira vez</summary>
+      <p class="note"><b>Primeira vez:</b> o app baixa o separador (~270 MB, uma vez só — use Wi-Fi) e leva uns minutos; deixe o app aberto. No iPhone, prefira trechos de até uns 4 minutos.<br><b>WhatsApp:</b> no áudio, toque e segure › Encaminhar/Compartilhar › <b>Salvar em Arquivos</b>; aqui, escolha em Arquivos. Se for vídeo, salve no app Fotos.<br><b>YouTube:</b> Central de Controle › ⏺ <b>Gravar Tela</b>, deixe o vídeo tocar, pare a gravação; o vídeo vai para o app Fotos.</p>
+    </details>
+    <details class="acervo" style="margin-top:6px"><summary><b>Gravação de um instrumento só</b> (mais rápido, sem separar)</summary>
     <div class="abrir-arq">
       <label class="file">🎬 Vídeo ou gravação de tela (app Fotos)<input type="file" id="videoFile" accept="video/*"></label>
       <label class="file">🎙️ Áudio (Gravador, WhatsApp, Arquivos)<input type="file" id="audioFile" accept="audio/*,video/*"></label>
@@ -752,16 +757,17 @@ body.aula-aberta{overflow:hidden}
       <option value="aguda">Aguda — trompete, violino, flauta, soprano</option>
     </select></label>
     <label class="chk"><input type="checkbox" id="autoBpm" checked> Detectar o andamento do arquivo automaticamente</label>
-    <details class="acervo" style="margin-top:6px"><summary><b>Como pegar o som de um vídeo do YouTube</b></summary>
-      <p class="note">1. Abra a Central de Controle (deslize do canto de cima à direita) e toque em ⏺ <b>Gravar Tela</b>.<br>2. Volte ao vídeo e deixe tocar o trecho que você quer.<br>3. Toque na bolinha vermelha lá em cima e em <b>Parar</b>: o vídeo vai para o app Fotos.<br>4. Aqui, toque em <b>🎬 Vídeo ou gravação de tela</b> e escolha o vídeo na Fototeca.</p>
+    <p class="note">Para gravação de um instrumento só (ex.: alguém tocando a melodia). Com vários instrumentos, escolha em "Linha a tirar" a região do que você quer. Confira ouvindo (▶ Ouvir).</p>
     </details>
-    <p class="note">Funciona melhor com um instrumento só. Com vários instrumentos (ex.: cello e teclado), escolha em "Linha a tirar" a região do instrumento que você quer: o app ignora as notas fora dela. Mesmo assim, confira o resultado ouvindo (▶ Ouvir).</p>
   </section>
 
   <section class="card pane" id="p_partitura">
-    <label class="file">📂 Abrir partitura MusicXML (.musicxml, .xml, .mxl)<input type="file" id="scoreFile"></label>
-    <p class="note">Exporte do MuseScore ou do Sibelius como MusicXML. A partitura é lida em som real (o app reconhece se a parte original já é de instrumento transpositor) e reescrita para o instrumento e o tom escolhidos acima. Partes com várias vozes: usa a voz principal.</p>
+    <details class="acervo" style="order:9"><summary><b>Arquivo MusicXML</b> (MuseScore, Sibelius)</summary>
+      <label class="file">📂 Abrir partitura MusicXML (.musicxml, .xml, .mxl)<input type="file" id="scoreFile"></label>
+      <p class="note">Exporte do MuseScore ou do Sibelius como MusicXML. A partitura é lida em som real e reescrita para o instrumento e o tom escolhidos acima. Partes com várias vozes: usa a voz principal.</p>
+    </details>
     <p class="note">Depois de abrir, toque em <b>▶ Ouvir</b> no resultado: a nota que está tocando fica vermelha, para você ver onde precisa corrigir. Dá para ouvir mais devagar.</p>
+    <p class="note"><b>PDF do Culto ou do acervo:</b> abra o PDF e toque em <b>▶</b> na barra de cima do leitor. Página de cifra melódica (notas em letras) toca na hora, sem internet; partitura em pauta é lida pelo Claude (precisa da chave abaixo).</p>
     <div class="voz-box" style="margin-top:14px;padding:12px;border-radius:14px;background:var(--card2,#f2f2f7)">
       <h3 style="margin:0 0 4px">📄 Ler PDF, print ou foto de partitura</h3>
       <p class="note" style="margin:0 0 8px">O Claude lê as notas da partitura e o app reescreve para o instrumento e o tom escolhidos acima. Depois confira com ▶ Ouvir. Precisa de internet e da sua chave do Claude (⚙️ abaixo).</p>
@@ -813,7 +819,7 @@ Aquilo que fui não sou mais,"></textarea>
     <div id="aviso"></div>
     <div class="row noprint" style="margin-top:8px">
       <label>Corrigir tom<select id="corrTom"></select></label>
-      <div style="display:flex;gap:6px"><button class="b b2" id="octDown">8ª ↓</button><button class="b b2" id="octUp">8ª ↑</button></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="b" id="octBom" title="Escolhe a oitava com menos notas fora de Dó4–Lá5 (escrito) e muda de oitava só as que ainda ficam fora">🎺 Oitava boa para mim</button><button class="b b2" id="octDown">8ª ↓</button><button class="b b2" id="octUp">8ª ↑</button></div>
     </div>
     <div class="ouvir-row noprint">
       <label>Velocidade<select id="playVel"><option value="0.5">50% (bem devagar)</option><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.25">125%</option></select></label>
@@ -836,7 +842,7 @@ Aquilo que fui não sou mais,"></textarea>
     <button class="l-bt" id="lFechar">✕</button>
     <div class="l-tit" id="lTitulo"></div>
     <button class="l-bt" id="lAnt">‹</button><button class="l-bt l-pag" id="lPag">1/1</button><button class="l-bt" id="lProx">›</button>
-    <button class="l-bt l-conv" id="lConv" hidden>🎺 Converter</button><button class="l-bt" id="lSalvar" title="Salvar PDF (Arquivos / iCloud)">📤</button><button class="l-bt" id="lEditar" title="Anotar">✏️</button>
+    <button class="l-bt l-conv" id="lConv" hidden>🎺 Converter</button><button class="l-bt" id="lOuvir" title="Ouvir como se toca esta página">▶</button><button class="l-bt" id="lSalvar" title="Salvar PDF (Arquivos / iCloud)">📤</button><button class="l-bt" id="lEditar" title="Anotar">✏️</button>
   </div>
   <div class="l-ferr">
     <button data-f="mao" title="Navegar">✋</button><button data-f="caneta" title="Caneta">✏️</button><button data-f="marca" title="Marca-texto">🖍️</button><button data-f="texto" title="Texto">🔤</button><button data-f="borracha" title="Borracha">🧽</button>
@@ -977,6 +983,25 @@ function writtenView(model, instrKey, keyShift, octShift) {
     fifthsW: transposeFifths(model.fifths, INSTR[instrKey].off + keyShift),
     measures: model.measures.map(ms => ms.map(n => ({ ...n, m: n.m == null ? null : n.m + semis }))),
   };
+}
+// Oitava confortável: semis = o quanto somar ao som real para chegar no escrito; [lo, hi] = faixa escrita boa.
+// Escolhe a oitava (k) com menos notas fora (pesando a distância) e depois passa uma oitava só as que ainda saem.
+// Muda o modelo (som real) e devolve { k, dobradas }.
+function oitavaParaTocar(model, semis, faixa) {
+  const [lo, hi] = faixa, ns = model.measures.flat().filter(n => n.m != null);
+  if (!ns.length) return { k: 0, dobradas: 0 };
+  let best = null;
+  for (let k = -3; k <= 3; k++) {
+    let c = 0; for (const n of ns) { const w = n.m + semis + 12 * k; if (w < lo) c += 1 + (lo - w) / 12; else if (w > hi) c += 1 + (w - hi) / 12; }
+    if (!best || c < best.c - 1e-9 || (Math.abs(c - best.c) < 1e-9 && Math.abs(k) < Math.abs(best.k))) best = { k, c };
+  }
+  let dobradas = 0;
+  for (const n of ns) {
+    n.m += 12 * best.k; let w = n.m + semis;
+    while (w > hi && w - 12 >= lo) { n.m -= 12; w -= 12; dobradas++; }
+    while (w < lo && w + 12 <= hi) { n.m += 12; w += 12; dobradas++; }
+  }
+  return { k: best.k, dobradas };
 }
 // Diferença em semitons (-6..+5) para levar o tom escrito ao tom alvo
 function shiftToTarget(model, instrKey, targetFifths) {
@@ -1631,7 +1656,7 @@ function dobrarOitavas(flat) {
   return flat;
 }
 
-if (typeof module !== 'undefined') module.exports = { dobrarOitavas, cifraParaTrompete, lerMidi, melodiaDoMidi, exercicioDoHino, notasGuia, surdinaOn, yin, avaliar, detectTempo, fifthsOfName, INSTR, spell, letterName, detectKey, toMeasures, writtenView, shiftToTarget, toABC, toLetters, parseMusicXML, toMusicXML, lettersToModel, transporTexto, guessTomAcordes, guessTomNotas, analyzeAudio, quantize, keyName, MAJ_NAME, transposeFifths, barUnitsOf, flatten, isNoteLine };
+if (typeof module !== 'undefined') module.exports = { oitavaParaTocar, dobrarOitavas, cifraParaTrompete, lerMidi, melodiaDoMidi, exercicioDoHino, notasGuia, surdinaOn, yin, avaliar, detectTempo, fifthsOfName, INSTR, spell, letterName, detectKey, toMeasures, writtenView, shiftToTarget, toABC, toLetters, parseMusicXML, toMusicXML, lettersToModel, transporTexto, guessTomAcordes, guessTomNotas, analyzeAudio, quantize, keyName, MAJ_NAME, transposeFifths, barUnitsOf, flatten, isNoteLine };
 </script>
 <script>// ===== Exercícios de estudo diário (trompete em Si♭) =====
 // Tudo em altura ESCRITA para trompete (w = MIDI escrito; som real = w - 2).
@@ -2348,7 +2373,7 @@ function fillSelects() {
   $('instr').innerHTML = ins; $('instr').value = 'Bb';
   $('cifraSrc').innerHTML = ins; $('cifraSrc').value = 'Bb';
   const keys = [0, 1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6].map(f => `<option value="${f}">${MAJ_NAME[f]} / ${keyName(f, true)}</option>`).join('');
-  $('alvo').innerHTML = `<option value="">Manter o tom original</option>` + keys;
+  fillAlvo();
   $('corrTom').innerHTML = `<option value="">—</option>` + keys;
   try {
     const p = JSON.parse(localStorage.getItem('tp_prefs') || '{}');
@@ -2356,6 +2381,16 @@ function fillSelects() {
     if (p.cifraSrc) $('cifraSrc').value = p.cifraSrc;
     if (p.bpm) $('bpm').value = p.bpm;
   } catch (e) {}
+}
+// "Tom que a igreja vai tocar": a lista mostra o tom que SOA (som real); o valor continua sendo o tom ESCRITO
+// para o instrumento (é o que shiftToTarget e transporCifra esperam). Ex.: igreja em Si menor → trompete lê Dó♯ menor.
+function fillAlvo() {
+  const off = INSTR[$('instr').value || 'Bb'].off, ant = $('alvo').value;
+  $('alvo').innerHTML = `<option value="">Igual ao original</option>` + [0, 1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6].map(c => {
+    const v = transposeFifths(c, off);
+    return `<option value="${v}">${MAJ_NAME[c]} / ${keyName(c, true)}${off % 12 ? ` · você lê ${MAJ_NAME[v]} / ${keyName(v, true)}` : ''}</option>`;
+  }).join('');
+  if (ant !== '' && [...$('alvo').options].some(o => o.value === ant)) $('alvo').value = ant;
 }
 // Mostra no topo para qual instrumento está saindo (trompete é o padrão)
 function marcaInstr() {
@@ -2370,9 +2405,9 @@ function savePrefs() {
 
 // ---------- Abas ----------
 // Gravar, Partitura e Cifra ficam dentro da aba "Transpor" (botões no topo dela)
-const SUB_TRANSP = ['gravar', 'partitura', 'cifra'];
+const SUB_TRANSP = ['video', 'partitura', 'gravar', 'cifra'];
 function tab(name) {
-  if (name === 'transpor') { let s = 'gravar'; try { s = localStorage.getItem('tp_sub') || 'gravar'; } catch (e) {} name = SUB_TRANSP.includes(s) ? s : 'gravar'; }
+  if (name === 'transpor') { let s = 'video'; try { s = localStorage.getItem('tp_sub') || 'video'; } catch (e) {} name = SUB_TRANSP.includes(s) ? s : 'video'; }
   const sub = SUB_TRANSP.includes(name);
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === name || (sub && b.dataset.t === 'transpor')));
   document.querySelectorAll('#subTransp [data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === name));
@@ -2380,7 +2415,7 @@ function tab(name) {
   if (sub) try { localStorage.setItem('tp_sub', name); } catch (e) {}
   document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== 'p_' + name);
   // título grande da barra de cima (como nos apps do iPhone/iPad) e volta ao topo ao trocar de aba
-  const TIT = { estudo: ['Estudo', 'Plano do dia'], culto: ['Culto', 'Lista, hinos e repertórios'], gravar: ['Transpor', 'Gravar e transcrever'], partitura: ['Transpor', 'Partitura'], cifra: ['Transpor', 'Cifra'], afinador: ['Afinador', 'Trompete em Si♭'] }[name];
+  const TIT = { estudo: ['Estudo', 'Plano do dia'], culto: ['Culto', 'Lista, hinos e repertórios'], video: ['Transpor', 'Vídeo ou áudio → partitura'], gravar: ['Transpor', 'Gravar tocando'], partitura: ['Transpor', 'PDF ou partitura → ouvir'], cifra: ['Transpor', 'Cifra'], afinador: ['Afinador', 'Trompete em Si♭'] }[name];
   if (TIT && document.getElementById('tituloAba')) { const mudou = document.getElementById('tituloAba').textContent !== TIT[0]; document.getElementById('tituloAba').textContent = TIT[0]; document.getElementById('subAba').textContent = TIT[1]; if (mudou) window.scrollTo({ top: 0 }); }
   // Estudo e Afinador não usam o instrumento/tom de destino nem o painel de resultado
   document.body.classList.toggle('so-pane', name === 'estudo' || name === 'afinador' || name === 'repert' || name === 'culto');
@@ -2409,10 +2444,25 @@ function render() {
   const escrito = keyName(view.fifthsW, m.minor);
   $('info').innerHTML = `Tom na partitura: <b>${escrito}</b> · som real: ${somReal}` + (shift ? ` · transposto ${shift > 0 ? '+' : ''}${shift} semitons` : '') + (st.oct ? ` · ${st.oct > 0 ? '+' : ''}${st.oct} oitava` : '');
   // aviso de extensão
-  const [lo, hi] = I.faixa, fora = [];
+  const [lo, hi] = faixaConforto(instr), fora = [];
   view.measures.forEach((ms, i) => { if (ms.some(n => n.m != null && (n.m < lo || n.m > hi))) fora.push(i + 1); });
-  $('aviso').textContent = fora.length ? `Fora da faixa confortável (${I.nome.split(' ')[0].toLowerCase()}): compasso(s) ${fora.slice(0, 15).join(', ')}${fora.length > 15 ? '…' : ''}. Use os botões de oitava se precisar.` : '';
+  $('aviso').textContent = fora.length ? `Notas fora da faixa confortável (${instr === 'Bb' ? 'Dó4 a Lá5 escrito' : I.nome.split(' ')[0].toLowerCase()}): compasso(s) ${fora.slice(0, 15).join(', ')}${fora.length > 15 ? '…' : ''}. Toque em 🎺 Oitava boa para mim.` : '';
   try { localStorage.setItem('tp_last', JSON.stringify({ model: m, title: $('titulo').value })); } catch (e) {}
+}
+// 🎺 Oitava boa para mim: escolhe a oitava com menos notas fora da faixa confortável e passa uma oitava só as notas
+// que ainda ficam de fora (No Getsêmani: subiu 1 oitava e as Dó♯6/Ré♯6 ficaram embaixo). Mexe no modelo (som real).
+function faixaConforto(instr) { return instr === 'Bb' ? [60, 81] : INSTR[instr].faixa; }   // trompete escrito: Dó4 a Lá5
+function ajustarOitavaParaMim() {
+  if (!st.model) return null;
+  const instr = $('instr').value, { shift } = currentView();
+  const faixa = faixaConforto(instr);
+  const r = oitavaParaTocar(st.model, INSTR[instr].off + shift, faixa);
+  st.oct = 0; render();
+  const partes = [];
+  if (r.k) partes.push(`${r.k > 0 ? 'subi' : 'desci'} ${Math.abs(r.k)} oitava${Math.abs(r.k) > 1 ? 's' : ''}`);
+  if (r.dobradas) partes.push(`${r.dobradas} nota${r.dobradas > 1 ? 's' : ''} que ${r.dobradas > 1 ? 'ficavam' : 'ficava'} fora ${r.dobradas > 1 ? 'mudaram' : 'mudou'} de oitava`);
+  r.msg = partes.length ? 'oitava ajustada para o trompete: ' + partes.join('; ') : 'a oitava já estava boa para o trompete';
+  return r;
 }
 function setModel(m, srcLabel) {
   st.model = m; st.oct = 0; $('titulo').value = m.title || $('titulo').value || '';
@@ -2558,7 +2608,10 @@ function analyze(data, sr, t0, label, auto) {
     setModel({ title: $('titulo').value, fifths: k.fifths, minor: k.minor, beats, beatType, tempo: bpm, measures: toMeasures(flat, barU, pickup) }, label);
     // linha grave/aguda de outro instrumento (ex.: cello): leva para a região confortável do instrumento escolhido
     let oitMsg = '';
-    try {
+    if (ajustar) {   // vídeo/áudio do louvor: oitava boa para tocar (como no No Getsêmani)
+      const r = ajustarOitavaParaMim(); if (r) oitMsg = ' · ' + r.msg;
+      const vs = $('vozStatus'); if (vs && vs.textContent) vs.textContent = vs.textContent.replace(/ Confira ouvindo.*$/, '') + oitMsg + '. Confira ouvindo (▶ Ouvir).';
+    } else try {
       const ms = flatten(currentView().view).filter(n => n.m != null).map(n => n.m).sort((a, b) => a - b);
       if (ms.length) { const med = ms[ms.length >> 1], [lo, hi] = INSTR[$('instr').value].faixa; let k = 0;
         while (med + 12 * k < lo + 4 && k < 3) k++; while (med + 12 * k > hi - 4 && k > -3) k--;
@@ -2569,6 +2622,7 @@ function analyze(data, sr, t0, label, auto) {
   const FAIXAS = { grave: [55, 480], media: [110, 800], aguda: [190, 1500] };
   const faixa = window.__faixaForcada || FAIXAS[($('linhaFaixa') || {}).value] || null; window.__faixaForcada = null;
   const dobrar = !!window.__dobrarOitavas; window.__dobrarOitavas = false;
+  const ajustar = !!window.__ajusteOitava; window.__ajusteOitava = false;
   w.postMessage({ data, sr, bpm, grid, t0, auto: !!auto, surd: surdinaOn(), faixa });
 }
 function status(s) { $('status').textContent = s; }
@@ -2880,12 +2934,13 @@ window.addEventListener('DOMContentLoaded', () => {
   $('btnCifraPart').onclick = cifraParaPartitura;
   $('btnCopyCifra').onclick = () => copy('cifraOut');
   $('btnCopyLetras').onclick = () => copy('letras');
-  ['instr', 'alvo'].forEach(id => $(id).onchange = () => { savePrefs(); marcaInstr(); render(); if (!$('cifraRes').hidden) transporCifra(); });
+  ['instr', 'alvo'].forEach(id => $(id).onchange = () => { if (id === 'instr') fillAlvo(); savePrefs(); marcaInstr(); render(); if (!$('cifraRes').hidden) transporCifra(); });
   ['cifraSrc', 'bpm'].forEach(id => $(id).onchange = savePrefs);
   $('titulo').oninput = () => render();
   $('corrTom').onchange = () => { if ($('corrTom').value === '' || !st.model) return; const { shift, instr } = currentView(); st.model.fifths = transposeFifths(+$('corrTom').value, -(INSTR[instr].off + shift)); render(); };
   $('octDown').onclick = () => { st.oct--; render(); };
   $('octUp').onclick = () => { st.oct++; render(); };
+  if ($('octBom')) $('octBom').onclick = () => { const r = ajustarOitavaParaMim(); if (r) toast(r.msg.charAt(0).toUpperCase() + r.msg.slice(1) + '.'); };
   $('btnPlay').onclick = play; $('btnStop').onclick = stop;
   if ($('linhaFaixa')) $('linhaFaixa').onchange = () => { const u = st.ultAudio; if (u) analyze(u.data, u.sr, u.t0, u.label, u.auto); };
   ['playVel', 'playSom', 'playClique'].forEach(id => { if ($(id)) $(id).onchange = () => { if (playCtx) play(); }; });
@@ -4553,6 +4608,53 @@ function abrirFontes(fontes, docs, pag, tarefa) {
   estudoLivro.preparar(tarefa);
 }
 function fecharDocs() { L.docs.forEach(d => { try { d.destroy(); } catch (e) {} }); L.docs = []; L.fontes = []; }
+// ▶ no leitor: ouvir como se toca a página aberta. Cifra melódica (notas em letras no texto do PDF) vira partitura na
+// hora, sem internet; partitura em pauta vai para a leitura do Claude (chave do aparelho). O resultado abre em Transpor.
+async function notasDoTexto(texto, titulo) {
+  if (!texto || texto.split('\n').filter(l => isNoteLine(l)).length < 2) return null;
+  try { return lettersToModel(texto, 'Bb', titulo); } catch (e) { return null; }
+}
+async function ouvirPaginaAberta() {
+  const f = L.fontes[L.pag - 1];
+  if (!f || f.tipo !== 'pdf' || !f.doc) { toastB('Esta página não é de PDF: abra a partitura em PDF para ouvir.'); return; }
+  const titulo = (L.tituloDoc || 'Partitura').replace(/\.[^.]+$/, '') + (totalPag() > 1 ? ` (pág. ${L.pag})` : '');
+  const page = await f.doc.getPage(f.n);
+  let texto = ''; try { texto = await textoComLayout(page); } catch (e) {}
+  const m = await notasDoTexto(texto, titulo);
+  if (m) {
+    fecharLeitor(); tab('partitura'); $('titulo').value = titulo;
+    setModel(m, 'Cifra melódica do PDF: ' + titulo);
+    toastB('▶ Toque em Ouvir. Na cifra em letras não tem ritmo: cada nota vale um tempo.');
+    return;
+  }
+  let chave = ''; try { chave = (localStorage.getItem('transpositor.claudeChave') || '').trim(); } catch (e) {}
+  if (!chave) {
+    if (confirm('Esta página é partitura em pauta. Para tocar, o app precisa ler as notas com o Claude: precisa da sua chave do Claude (cada leitura custa centavos).\n\nAbrir onde se coloca a chave?')) {
+      fecharLeitor(); tab('partitura'); const d = $('ocrConfig'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth' }); }
+    }
+    return;
+  }
+  // página → imagem (JPEG) → leitura do Claude
+  const vp = page.getViewport({ scale: 2 }), cv = document.createElement('canvas');
+  cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+  await page.render({ canvasContext: cx, viewport: vp }).promise;
+  const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.9)); cv.width = cv.height = 0;
+  if (!blob || !window.lerPartituraClaude) { toastB('Não consegui preparar a página.'); return; }
+  fecharLeitor(); tab('partitura'); $('titulo').value = titulo;
+  const s = $('ocrStatus'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  window.lerPartituraClaude([new File([blob], titulo + '.jpg', { type: 'image/jpeg' })]);
+}
+// PDF escolhido em Transpor › PDF: se for cifra melódica (até 4 páginas), toca sem o Claude
+window.notasDoPdfSemClaude = async (file) => {
+  await prepararPdf();
+  const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  try {
+    if (doc.numPages > 4) return null;
+    const partes = []; for (let i = 1; i <= doc.numPages; i++) partes.push(await textoComLayout(await doc.getPage(i)));
+    return await notasDoTexto(partes.join('\n'), file.name.replace(/\.[^.]+$/, ''));
+  } finally { try { doc.destroy(); } catch (e) {} }
+};
 function fecharLeitor() {
   estudoLivro.parar();
   if (L.culto && typeof keepAwake === 'function') keepAwake(false);
@@ -6640,6 +6742,7 @@ window.addEventListener('DOMContentLoaded', () => {
   $('lFechar').onclick = fecharLeitor;
   $('lConv').onclick = converterAberto;
   $('lSalvar').onclick = salvarPdfLeitor;
+  if ($('lOuvir')) $('lOuvir').onclick = () => ouvirPaginaAberta().catch(e => toastB('Não consegui: ' + (e.message || e)));
   $('lAnt').onclick = () => irPara(L.pag - 1);
   $('lProx').onclick = () => irPara(L.pag + 1);
   $('lPag').onclick = () => { const n = parseInt(prompt('Ir para a página:', L.pag), 10); if (n) irPara(n); };
@@ -7052,12 +7155,15 @@ window.bibAnaliseLivre = analiseLivre; // para testes
       }
       window.__faixaForcada = [75, 2000];   // voz (do baixo à soprano) e mão direita do piano
       window.__dobrarOitavas = true;        // homens e mulheres cantam em oitavas diferentes: uma oitava só
+      window.__ajusteOitava = true;         // e depois a oitava boa para o trompete (Dó4–Lá5 escrito)
+      const vc = document.getElementById('vidCompasso'); if (vc && vc.value) document.getElementById('compasso').value = vc.value;
       analyze(som, srS, null, 'Melodia: ' + file.name, document.getElementById('autoBpm').checked);
       st.textContent = msg + ' Confira ouvindo (▶ Ouvir o que foi separado).';
     } catch (e) {
       const m = String(e && e.message || e);
       st.textContent = /memory|memória|allocation|out of/i.test(m) ? 'Faltou memória no aparelho. Feche outros apps e tente um trecho menor (corte o vídeo no app Fotos).'
         : /não achei/.test(m) ? 'Não deu: ' + m + '.'
+        : /decod|EncodingError|Unable to decode|não suportado|not supported/i.test(m + ' ' + (e && e.name)) ? 'Esse arquivo não abriu neste aparelho (áudio .opus do WhatsApp às vezes não abre no iPhone). Tente salvar o áudio como vídeo, gravar a tela tocando o áudio, ou usar um .m4a/.mp3/.mp4.'
         : 'Não consegui separar voz e piano: ' + m + '. Verifique a internet na primeira vez (o separador precisa ser baixado).';
       bar.style.width = '0';
     } finally { if (typeof keepAwake === 'function') keepAwake(false); }
@@ -7137,6 +7243,20 @@ Regras:
     files = [...files].filter(Boolean); if (!files.length) return;
     const stEl = $('ocrStatus'), bar = $('ocrNivel');
     const prog = (p, m) => { bar.style.width = Math.round(p * 100) + '%'; if (m) stEl.textContent = m; };
+    // PDF de cifra melódica (notas em letras no texto): toca sem o Claude, sem internet e sem custo
+    if (files.length === 1 && (/\.pdf$/i.test(files[0].name) || files[0].type === 'application/pdf') && window.notasDoPdfSemClaude) {
+      try {
+        prog(0.05, 'Procurando notas em letras no PDF…');
+        const m = await window.notasDoPdfSemClaude(files[0]);
+        if (m) {
+          $('titulo').value = m.title || files[0].name.replace(/\.[^.]+$/, '');
+          setModel(m, 'Cifra melódica do PDF: ' + files[0].name);
+          prog(1, 'Pronto: li as notas em letras do PDF (sem o Claude). Toque em ▶ Ouvir — na cifra em letras não tem ritmo, cada nota vale um tempo.');
+          return;
+        }
+      } catch (e) {}
+      prog(0, '');
+    }
     const chave = (localStorage.getItem(CHAVE) || '').trim();
     if (!chave) { const d = $('ocrConfig'); if (d) d.open = true; stEl.textContent = 'Falta a chave do Claude: cole a chave em "⚙️ Chave do Claude" e toque em Salvar.'; return; }
     try {
