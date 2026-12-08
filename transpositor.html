@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261208141742';</script>
+<script>window.APP_VERSAO = '20261208142453';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -6093,6 +6093,35 @@ async function nvAtualizarIndice() {
   NV.itens = (d.itens || []).filter(n => n.i && n.n); NV.ts = Date.now();
   await idbPut('meta', { itens: NV.itens, ts: NV.ts }, 'nuvem:indice');
   setTimeout(offAtualizar, 1500);   // 📴 sem internet ligado: baixa o que entrou no índice
+  nvTrocarSubstituidos();
+}
+// Arquivo da nuvem trocado no Drive (versão corrigida = mesmo nome, arquivo novo): o aparelho ainda tem a cópia velha.
+// Baixa a nova, faz a Lista de hoje e os repertórios apontarem para ela e apaga a velha do aparelho.
+let NV_TROCANDO = false;
+async function nvTrocarSubstituidos() {
+  if (NV_TROCANDO || !nvToken() || !NV.itens.length) return 0;
+  NV_TROCANDO = true; let n = 0;
+  try {
+    const ids = new Set(NV.itens.map(x => x.i));
+    for (const m of AC.meta.filter(x => x.nuvem && !ids.has(x.nuvem))) {
+      const novo = NV.itens.find(x => x.n === m.nome && (NV_COL[x.g] || NV_COL.p) === m.colecao && !AC.meta.some(y => y.nuvem === x.i));
+      if (!novo) continue;
+      let mN; try { mN = await nvBaixar(novo, null, true); } catch (e) { continue; }
+      const it0 = await itemDoAcervo(mN.id).catch(() => null);
+      const troca = it => { if (it && it.ref === m.id) { it.ref = mN.id; if (it0) it.paginas = it0.paginas; if (it.de && it0 && it.de > it0.paginas) { delete it.de; delete it.ate; } return true; } return false; };
+      for (const r of await idbAll('repert').catch(() => [])) {
+        if ((r.itens || []).map(troca).some(Boolean)) {
+          if (CT.lista && r.id === CT.lista.id) CT.lista = r;   // a lista em uso na tela é a mesma
+          await idbPut('repert', r);
+        }
+      }
+      if (CT.lista) CT.lista.itens.forEach(troca);
+      await idbDel('arquivos', m.id).catch(() => {}); await idbDel('acervo', m.id).catch(() => {}); await idbDel('meta', 'txt2:' + m.id).catch(() => {});
+      AC.meta = AC.meta.filter(x => x !== m); n++;
+    }
+    if (n) { toastB(`☁️ ${n === 1 ? 'Uma partitura foi corrigida' : n + ' partituras foram corrigidas'} no Drive: já troquei pela versão nova`); acDesenhar(); ctDesenharLista(); }
+  } finally { NV_TROCANDO = false; }
+  return n;
 }
 // Índice novo no Drive (ex.: partitura acrescentada pelo PC)? Pergunta só a data do arquivo (rápido) e baixa se mudou.
 // No máximo a cada 10 min (ao abrir o app, ao voltar para ele e no ⇅). forcar: sem esperar os 10 min.
@@ -6323,7 +6352,7 @@ async function nvIniciar() {
   }
   ctNuvemDesenhar(); ctBuscar();
   syncAgora(false);
-  nvIndiceNovo(true);   // ao abrir: confere se o índice do Drive é mais novo que o do aparelho
+  nvIndiceNovo(true).then(novo => { if (!novo) nvTrocarSubstituidos(); });   // ao abrir: índice do Drive mais novo? e troca o que foi corrigido
   setTimeout(offAtualizar, 4000);
   // manda as mudanças quando o app vai para o fundo e, de vez em quando, enquanto está aberto
   document.addEventListener('visibilitychange', () => { syncAgora(false); if (!document.hidden) nvIndiceNovo(false); });
