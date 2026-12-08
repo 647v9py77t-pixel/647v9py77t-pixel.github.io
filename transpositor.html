@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261208140518';</script>
+<script>window.APP_VERSAO = '20261208141742';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -6094,6 +6094,22 @@ async function nvAtualizarIndice() {
   await idbPut('meta', { itens: NV.itens, ts: NV.ts }, 'nuvem:indice');
   setTimeout(offAtualizar, 1500);   // 📴 sem internet ligado: baixa o que entrou no índice
 }
+// Índice novo no Drive (ex.: partitura acrescentada pelo PC)? Pergunta só a data do arquivo (rápido) e baixa se mudou.
+// No máximo a cada 10 min (ao abrir o app, ao voltar para ele e no ⇅). forcar: sem esperar os 10 min.
+async function nvIndiceNovo(forcar) {
+  if (!nvToken() || !NV.itens.length) return false;
+  let ult = 0; try { ult = +localStorage.getItem('tp_nvChk') || 0; } catch (e) {}
+  if (!forcar && Date.now() - ult < 10 * 60000) return false;
+  try { localStorage.setItem('tp_nvChk', String(Date.now())); } catch (e) {}
+  try {
+    const q = new URLSearchParams({ q: `name='${NV_INDICE}' and trashed=false`, orderBy: 'modifiedTime desc', fields: 'files(id,modifiedTime)', pageSize: '1' });
+    const l = await nvApi('https://www.googleapis.com/drive/v3/files?' + q), f = l.files && l.files[0];
+    if (!f || !(Date.parse(f.modifiedTime) > NV.ts)) return false;
+    const antes = NV.itens.length; await nvAtualizarIndice();
+    toastB('☁️ Índice da nuvem atualizado' + (NV.itens.length > antes ? ': ' + (NV.itens.length - antes) + ' arquivo(s) novo(s)' : ''));
+    ctNuvemDesenhar(); ctBuscar(); return true;
+  } catch (e) { return false; }
+}
 const nvTexto = n => n._t || (n._t = normal(n.n + ' ' + (n.c || '') + ' ' + (n.f || '')));
 const nvJaLocal = () => new Set(AC.meta.filter(m => m.nuvem).map(m => m.nuvem));
 // Busca no índice da nuvem pelo nome do arquivo e das pastas (número do hino também pelo nome da pasta)
@@ -6289,7 +6305,7 @@ function ctNuvemDesenhar() {
   if ($('offBt')) { $('offBt').onclick = offPainel; offInfo(); if (OFF.painel) { OFF.painel = false; offPainel(); } }
   if ($('nvEntrar')) $('nvEntrar').onclick = nvEntrar;
   if ($('nvSair')) $('nvSair').onclick = nvSair;
-  if ($('nvSync')) $('nvSync').onclick = () => syncAgora(true);
+  if ($('nvSync')) $('nvSync').onclick = () => { syncAgora(true); nvIndiceNovo(true); };
   if ($('nvAtu')) $('nvAtu').onclick = async () => {
     $('ctStatus').textContent = '☁️ Atualizando o índice da nuvem…';
     try { await nvAtualizarIndice(); toastB('Índice atualizado: ' + NV.itens.length + ' arquivos'); }
@@ -6307,9 +6323,10 @@ async function nvIniciar() {
   }
   ctNuvemDesenhar(); ctBuscar();
   syncAgora(false);
+  nvIndiceNovo(true);   // ao abrir: confere se o índice do Drive é mais novo que o do aparelho
   setTimeout(offAtualizar, 4000);
   // manda as mudanças quando o app vai para o fundo e, de vez em quando, enquanto está aberto
-  document.addEventListener('visibilitychange', () => { if (document.hidden) syncAgora(false); else syncAgora(false); });
+  document.addEventListener('visibilitychange', () => { syncAgora(false); if (!document.hidden) nvIndiceNovo(false); });
   setInterval(() => { if (syncPendente()) syncAgora(false); }, 60000);
 }
 
