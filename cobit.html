@@ -14,18 +14,18 @@
 <style>
 :root{--bg:#0f2a43;--card:#16385a;--ln:#24507c;--tx:#eaf2fb;--mut:#9db8d3;--ok:#3ecf8e;--hl:#ffd166;--bad:#ff7b7b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-.w{max-width:720px;margin:0 auto;padding:14px 14px 80px}
-h1{font-size:20px;margin:6px 0 2px}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.w{max-width:760px;margin:0 auto;padding:14px 14px 90px}
+h1{font-size:20px;margin:6px 0 2px}h2{font-size:18px;margin:4px 0 8px}
 .sub{color:var(--mut);font-size:13px;margin-bottom:12px}
 .card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:12px 14px;margin:10px 0}
 .bar{height:12px;background:#0b1f33;border-radius:8px;overflow:hidden;margin:8px 0 4px}
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,#3ecf8e,#7be3b3);width:0;transition:width .3s}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .big{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}
-button{background:#2a6fb0;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:600}
-button.sec{background:#24507c}
-button:active{opacity:.8}
+button{background:#2a6fb0;color:#fff;border:0;border-radius:10px;padding:11px 15px;font-size:15px;font-weight:600}
+button.sec{background:#24507c}button.ghost{background:transparent;border:1px solid var(--ln);color:var(--mut)}
+button:disabled{opacity:.4}button:active{opacity:.8}
 .hoje{border-color:var(--hl);box-shadow:0 0 0 1px var(--hl) inset}
 .tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:9px;background:#0b1f33;color:var(--mut);margin-left:6px}
 .sem{margin:18px 0 4px;color:var(--mut);font-size:13px;text-transform:uppercase;letter-spacing:.05em}
@@ -35,19 +35,22 @@ button:active{opacity:.8}
 .it.done .t{color:var(--mut);text-decoration:line-through}
 .it.hoje2{background:#1a4268;border-radius:10px}
 .it.sim .t,.it.psi .t,.it.prova .t{font-weight:700}
-.it.livre{opacity:.6}
-.it.livre .t{font-style:italic}
+.it a{color:var(--hl);font-size:13px;margin-left:6px;white-space:nowrap;text-decoration:underline}
 table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{padding:6px 4px;text-align:left;border-bottom:1px solid #1d4468}
 input[type=number]{width:62px;padding:6px;border-radius:8px;border:1px solid var(--ln);background:#0b1f33;color:var(--tx);font-size:15px}
 textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--ln);background:#0b1f33;color:var(--tx);padding:10px;font-size:15px}
-.pct{font-weight:700}
-.ok{color:var(--ok)}.bad{color:var(--bad)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.pct{font-weight:700}
 .small{font-size:13px;color:var(--mut)}
-.nav{position:fixed;left:0;right:0;bottom:0;background:#0b1f33;border-top:1px solid var(--ln);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#0b1f33;border-top:1px solid var(--ln);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
 .nav a{flex:1;text-align:center;padding:12px 4px;color:var(--mut);font-size:13px;text-decoration:none}
 .nav a.on{color:var(--hl);font-weight:700}
 .hide{display:none}
+.lic{font-size:16px}.lic p{margin:.6em 0}.lic ul{padding-left:1.2em;margin:.5em 0}.lic li{margin:.25em 0}
+.opt{display:block;width:100%;text-align:left;background:#0f2a43;border:1px solid var(--ln);color:var(--tx);padding:12px;border-radius:10px;margin:8px 0;font-weight:400}
+.opt.c{background:#14503a;border-color:var(--ok)}.opt.x{background:#5a2330;border-color:var(--bad)}.opt.sel{border-color:var(--hl)}
+.exp{background:#0b1f33;border-left:4px solid var(--hl);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px}
+.qh{display:flex;justify-content:space-between;align-items:center;gap:8px}
 </style>
 </head>
 <body>
@@ -60,7 +63,7 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--l
   <div class="card">
     <div class="row"><div class="big" id="tm">30:00</div>
       <button id="bIni">Iniciar 30 min</button><button class="sec" id="bPar">Pausar</button><button class="sec" id="bZer">Zerar</button></div>
-    <div class="small">Máximo de meia hora por dia: 15 min lendo o resumo, 10 min de perguntas, 5 min anotando o que errou.</div>
+    <div class="small">Máximo de meia hora por dia: ~15 min lendo a lição, ~10 min nas perguntas, ~5 min revendo o que errou.</div>
   </div>
   <div class="card"><b>Progresso</b>
     <div class="bar"><i id="barra"></i></div>
@@ -71,23 +74,31 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--l
 
 <div id="v-lista" class="hide"></div>
 
+<div id="v-estudo" class="hide"></div>
+
 <div id="v-sim" class="hide">
   <div class="card"><b>Simulados</b> <span class="small">(sábados às 14h)</span>
     <table id="tSim"></table>
-    <div class="small" style="margin-top:8px">Meta: acima de 65% (≈ 49 de 75). Mire em 75% para ter margem.</div>
+    <div class="small" style="margin-top:8px">Meta: acima de 65% (≈ 49 de 75). Mire em 75% para ter margem. Simulados sem botão ainda não foram montados.</div>
   </div>
   <div class="card"><b>Anotações (erros e dúvidas)</b><br><br><textarea id="nota" placeholder="Anote aqui o que errou ou não entendeu…"></textarea></div>
 </div>
+
+<div id="v-erros" class="hide"></div>
+<div id="v-quiz" class="hide"></div>
 </div>
 
 <div class="nav">
   <a href="#hoje" class="on" data-v="hoje">Hoje</a>
-  <a href="#lista" data-v="lista">Checklist</a>
+  <a href="#lista" data-v="lista">Plano</a>
   <a href="#sim" data-v="sim">Simulados</a>
+  <a href="#erros" data-v="erros">Erros</a>
 </div>
 
+<script src="cobit-dados.js"></script>
 <script>
-// ---- Dados do plano (prova: sex 29/01/2027 19h, espanhol) ----
+if(typeof DADOS==='undefined'){var DADOS={};}
+if(typeof SIM==='undefined'){var SIM={};}
 var PROVA = new Date(2027,0,29,19,0);
 var P = [
  ['Semana 1 - Fundamentos'],
@@ -95,14 +106,14 @@ var P = [
  ['d','2026-12-09','6 princípios do sistema de governança + 3 do framework'],
  ['d','2026-12-10','7 componentes; modelo genérico dos componentes'],
  ['d','2026-12-11','Áreas de foco; fatores de desenho (visão geral)'],
- ['s','2026-12-12','Simulado 01 (diagnóstico, 30 q, ~30 min) às 14h + anotar erros',1],
+ ['s','2026-12-12','Simulado 01 (diagnóstico, 30 q, ~48 min) às 14h + anotar erros',1],
  ['Semana 2 - Cascata de metas, EDM e APO'],
  ['d','2026-12-14','Cascata de metas: necessidades das partes interessadas → 13 metas corporativas (BSC)'],
  ['d','2026-12-15','13 metas de alinhamento → objetivos de governança/gestão'],
  ['d','2026-12-16','EDM01–EDM05'],
  ['d','2026-12-17','APO01–APO07'],
  ['d','2026-12-18','APO08–APO14'],
- ['s','2026-12-19','Simulado 02 (30 q, ~30 min) às 14h',2],
+ ['s','2026-12-19','Simulado 02 (30 q) às 14h',2],
  ['Semana 3 - BAI e DSS (24 a 27/12: Natal, livre)'],
  ['d','2026-12-21','BAI01–BAI06'],
  ['d','2026-12-22','BAI07–BAI11'],
@@ -123,14 +134,14 @@ var P = [
  ['d','2027-01-12','Revisão EDM + APO'],
  ['d','2027-01-13','Revisão BAI + DSS + MEA'],
  ['d','2027-01-14','Glossário espanhol'],
- ['d','2027-01-15','Simulado do curso (bloco curto)'],
+ ['d','2027-01-15','Questões mistas (bloco curto)'],
  ['s','2027-01-16','Simulado 04 COMPLETO: 75 q / 120 min, às 14h (igual à prova)',4],
  ['Semana 7 - Pontos fracos'],
  ['d','2027-01-18','Revisar erros do simulado 04'],
  ['d','2027-01-19','Pontos fracos do 04'],
  ['d','2027-01-20','Cascata de metas + fatores de desenho (os mais cobrados)'],
  ['d','2027-01-21','CPM + implementação'],
- ['d','2027-01-22','Glossário espanhol + simulado curto'],
+ ['d','2027-01-22','Glossário espanhol + questões mistas'],
  ['s','2027-01-23','Simulado 05 COMPLETO: 75 q / 120 min, às 14h (ensaio geral)',5],
  ['p','2027-01-24','PSI: Verificação de Sistema + foto do documento + Tutorial Test (20h30, no PC da prova)'],
  ['Semana 8 - Reta final'],
@@ -141,70 +152,160 @@ var P = [
  ['x','2027-01-29','PROVA às 19h: check-in ~30 min antes, documento com foto e assinatura, PC na tomada, sem fone/celular']
 ];
 var KEY='cobit_v1';
-var S=JSON.parse(localStorage.getItem(KEY)||'{"ok":{},"sim":{},"nota":""}');
+var S=JSON.parse(localStorage.getItem(KEY)||'{}');
+S.ok=S.ok||{};S.sim=S.sim||{};S.nota=S.nota||'';S.q=S.q||{};
 function salva(){localStorage.setItem(KEY,JSON.stringify(S));}
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function br(s){var a=s.split('-');var dias=['dom','seg','ter','qua','qui','sex','sáb'];var d=new Date(+a[0],+a[1]-1,+a[2]);return dias[d.getDay()]+' '+a[2]+'/'+a[1];}
 var itens=P.filter(function(x){return x.length>1;});
 var hojeIso=iso(new Date());
+function item(d){return itens.filter(function(i){return i[1]===d;})[0];}
 
 function contagem(){
-  var ms=PROVA-new Date();var dd=Math.ceil(ms/86400000);
-  document.getElementById('cont').textContent= dd>0 ? ('Prova em '+dd+' dia'+(dd>1?'s':'')+' - sex 29/01/2027, 19h (espanhol)') : 'Dia da prova passou';
+  var dd=Math.ceil((PROVA-new Date())/86400000);
+  $('cont').textContent= dd>0 ? ('Prova em '+dd+' dia'+(dd>1?'s':'')+' - sex 29/01/2027, 19h (espanhol)') : 'Dia da prova passou';
 }
 function progresso(){
   var tot=itens.length, f=itens.filter(function(i){return S.ok[i[1]];}).length;
   var pct=Math.round(100*f/tot);
-  document.getElementById('barra').style.width=pct+'%';
-  document.getElementById('prog').textContent=f+' de '+tot+' itens concluídos ('+pct+'%)';
+  $('barra').style.width=pct+'%';
+  $('prog').textContent=f+' de '+tot+' itens concluídos ('+pct+'%) · '+nErros()+' erro(s) para revisar';
   return {f:f,tot:tot,pct:pct};
 }
-function proximo(){
-  var pend=itens.filter(function(i){return !S.ok[i[1]] && i[1]<=hojeIso;});
-  var hoje=itens.filter(function(i){return i[1]===hojeIso;})[0];
-  var fut=itens.filter(function(i){return !S.ok[i[1]] && i[1]>hojeIso;})[0];
-  return {pend:pend,hoje:hoje,fut:fut};
-}
+function nErros(){return Object.keys(S.q).filter(function(k){return S.q[k]===0;}).length;}
+
 function cardHoje(){
-  var n=proximo(),h='';
-  if(n.hoje){
-    h='<b>Hoje, '+br(n.hoje[1])+'</b><span class="tag">30 min</span><br>'+n.hoje[2]+
-      '<div class="row" style="margin-top:8px"><button id="bFeito">'+(S.ok[n.hoje[1]]?'Desmarcar':'Marcar como feito')+'</button></div>';
-  }else if(n.fut){
-    h='<b>Hoje: livre</b> (sem estudo marcado)<br><span class="small">Próximo: '+br(n.fut[1])+' - '+n.fut[2]+'</span>';
-  }else{h='<b>Plano concluído</b>';}
-  if(n.pend.length){
-    var atr=n.pend.filter(function(i){return !n.hoje||i[1]!==n.hoje[1];});
-    if(atr.length) h+='<div class="small" style="margin-top:8px;color:var(--hl)">Atrasados: '+atr.length+' (veja na aba Checklist)</div>';
+  var h='',hoje=item(hojeIso);
+  var pend=itens.filter(function(i){return i[0]==='d'&&!S.ok[i[1]]&&i[1]<hojeIso;});
+  if(hoje&&hoje[0]==='d'){
+    var D=DADOS[hoje[1]];
+    h='<b>Hoje, '+br(hoje[1])+'</b><span class="tag">30 min</span><br>'+esc(D?D.t:hoje[2])+
+      '<div class="row" style="margin-top:10px"><button data-open="'+hoje[1]+'">Abrir lição de hoje</button><button class="sec" id="bFeito">'+(S.ok[hoje[1]]?'Desmarcar':'Marcar como feito')+'</button></div>';
+  }else if(hoje){
+    h='<b>Hoje, '+br(hoje[1])+'</b><br>'+esc(hoje[2]);
+  }else{
+    var fut=itens.filter(function(i){return i[1]>hojeIso&&!S.ok[i[1]];})[0];
+    h='<b>Hoje: livre</b> (sem estudo marcado)'+(fut?'<br><span class="small">Próximo: '+br(fut[1])+' - '+esc(fut[2])+'</span>':'');
   }
-  var c=document.getElementById('cardHoje');c.innerHTML=h;
-  var b=document.getElementById('bFeito');
-  if(b)b.onclick=function(){S.ok[n.hoje[1]]=!S.ok[n.hoje[1]];salva();tudo();};
+  if(pend.length){h+='<div class="small" style="margin-top:10px;color:var(--hl)">Atrasados: '+pend.length+' — <a href="#" data-open="'+pend[0][1]+'" style="color:var(--hl)">abrir o mais antigo ('+br(pend[0][1])+')</a></div>';}
+  if(nErros()){h+='<div class="small" style="margin-top:8px">Você tem '+nErros()+' pergunta(s) errada(s) para revisar na aba Erros.</div>';}
+  $('cardHoje').innerHTML=h;
+  var b=$('bFeito');if(b)b.onclick=function(){S.ok[hoje[1]]=!S.ok[hoje[1]];salva();tudo();};
 }
 function lista(){
-  var h='',i;
+  var h='';
   P.forEach(function(x){
     if(x.length===1){h+='<div class="sem">'+x[0]+'</div>';return;}
     var cls='it '+(x[0]==='s'?'sim':x[0]==='p'?'psi':x[0]==='x'?'prova':'')+(S.ok[x[1]]?' done':'')+(x[1]===hojeIso?' hoje2':'');
-    h+='<label class="'+cls+'"><input type="checkbox" data-id="'+x[1]+'" '+(S.ok[x[1]]?'checked':'')+'><span class="d">'+br(x[1])+'</span><span class="t">'+x[2]+'</span></label>';
+    var link=x[0]==='d'?'<a href="#" data-open="'+x[1]+'">'+(DADOS[x[1]]?'abrir lição':'ver')+'</a>':'';
+    h+='<label class="'+cls+'"><input type="checkbox" data-id="'+x[1]+'" '+(S.ok[x[1]]?'checked':'')+'><span class="d">'+br(x[1])+'</span><span class="t">'+esc(x[2])+link+'</span></label>';
   });
-  var el=document.getElementById('v-lista');el.innerHTML=h;
+  var el=$('v-lista');el.innerHTML=h;
   [].forEach.call(el.querySelectorAll('input'),function(c){c.onchange=function(){S.ok[c.dataset.id]=c.checked;salva();tudo();};});
 }
+
+// ---------- Lição ----------
+function estudo(d){
+  var it=item(d),D=DADOS[d],h='';
+  h+='<div class="card"><div class="qh"><h2>'+br(d)+' — '+esc(D?D.t:(it?it[2]:''))+'</h2><button class="ghost" id="bVolta">Voltar</button></div>';
+  if(D){
+    h+='<div class="lic">'+D.l+'</div>';
+    h+='<div class="row" style="margin-top:12px"><button id="bPrat">Praticar ('+D.q.length+' perguntas)</button><button class="sec" id="bOk">'+(S.ok[d]?'Desmarcar dia':'Marcar como feito')+'</button></div>';
+  }else{
+    h+='<p>A lição desta data ainda não foi montada. Tema: '+esc(it?it[2]:'')+'.</p><div class="row"><button class="sec" id="bOk">'+(S.ok[d]?'Desmarcar dia':'Marcar como feito')+'</button></div>';
+  }
+  h+='</div>';
+  $('v-estudo').innerHTML=h;aba('estudo');window.scrollTo(0,0);
+  $('bVolta').onclick=function(){aba('hoje');};
+  var bo=$('bOk');if(bo)bo.onclick=function(){S.ok[d]=!S.ok[d];salva();tudo();estudo(d);};
+  var bp=$('bPrat');if(bp)bp.onclick=function(){
+    var qs=D.q.map(function(q,i){return {k:d+'#'+i,q:q};});
+    quiz(br(d)+' — '+D.t,qs,{modo:'treino',fim:function(){estudo(d);}});
+  };
+}
+
+// ---------- Quiz (treino ou prova) ----------
+function getQ(k){var p=k.split('#'),i=+p[1];if(k.charAt(0)==='s')return SIM[p[0].slice(1)][i];return DADOS[p[0]].q[i];}
+function quiz(titulo,qs,opt){
+  var i=0,resp=[],fimT=null,rest=0,modo=opt.modo,prova=modo==='prova';
+  var box=$('v-quiz');aba('quiz');window.scrollTo(0,0);
+  if(prova){rest=Math.round(qs.length*96);fimT=Date.now()+rest*1000;
+    var iv=setInterval(function(){rest=Math.max(0,Math.round((fimT-Date.now())/1000));var t=$('qt');if(t)t.textContent=fmt(rest);if(rest===0){clearInterval(iv);alert('Tempo esgotado!');finalizar();}},500);}
+  function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+  function sair(){if(iv)clearInterval(iv);(opt.fim||function(){aba('hoje');})();}
+  function desenha(){
+    var o=qs[i],q=o.q,r=resp[i],h='<div class="card"><div class="qh"><b>'+esc(titulo)+'</b>'+(prova?'<span class="big" style="font-size:22px" id="qt">'+fmt(rest)+'</span>':'')+'</div>';
+    h+='<div class="small">Pergunta '+(i+1)+' de '+qs.length+'</div><div class="bar"><i style="width:'+Math.round(100*i/qs.length)+'%"></i></div>';
+    h+='<p style="font-weight:600">'+esc(q[0])+'</p>';
+    q[1].forEach(function(t,j){
+      var c='opt';
+      if(!prova&&r!==undefined){if(j===q[2])c+=' c';else if(j===r)c+=' x';}
+      else if(prova&&r===j)c+=' sel';
+      h+='<button class="'+c+'" data-j="'+j+'">'+'ABCD'.charAt(j)+') '+esc(t)+'</button>';
+    });
+    if(!prova&&r!==undefined)h+='<div class="exp">'+(r===q[2]?'<b class="ok">Certo.</b> ':'<b class="bad">Errado.</b> ')+esc(q[3])+'</div>';
+    h+='<div class="row" style="margin-top:8px"><button class="ghost" id="qAnt" '+(i===0?'disabled':'')+'>Anterior</button>';
+    h+='<button id="qProx" '+((!prova&&r===undefined)?'disabled':'')+'>'+(i===qs.length-1?'Finalizar':'Próxima')+'</button><button class="ghost" id="qSai">Sair</button></div></div>';
+    box.innerHTML=h;
+    [].forEach.call(box.querySelectorAll('.opt'),function(b){b.onclick=function(){
+      var j=+b.dataset.j;
+      if(!prova&&resp[i]!==undefined)return;
+      resp[i]=j;
+      if(!prova){S.q[o.k]=(j===q[2])?1:0;salva();}
+      desenha();};});
+    $('qAnt').onclick=function(){if(i>0){i--;desenha();}};
+    $('qProx').onclick=function(){if(i<qs.length-1){i++;desenha();}else finalizar();};
+    $('qSai').onclick=function(){if(confirm('Sair? O que respondeu em treino já ficou salvo.')){sair();}};
+  }
+  function finalizar(){
+    if(iv)clearInterval(iv);
+    var ok=0,errs=[];
+    qs.forEach(function(o,k){var a=resp[k];if(a===o.q[2]){ok++;if(prova)S.q[o.k]=1;}else{if(prova)S.q[o.k]=0;errs.push(k);}});
+    salva();
+    var pct=Math.round(100*ok/qs.length);
+    var h='<div class="card"><h2>Resultado: '+ok+' / '+qs.length+' ('+pct+'%)</h2><div class="'+(pct>=65?'ok':'bad')+'"><b>'+(pct>=65?'Acima de 65% — aprovado':'Abaixo de 65%')+'</b></div>';
+    if(opt.sim){S.sim[opt.sim]={a:ok,t:qs.length};salva();h+='<div class="small">Nota salva na aba Simulados.</div>';}
+    h+='<div class="row" style="margin:10px 0"><button id="rFim">Concluir</button></div>';
+    if(errs.length){h+='<b>Para revisar ('+errs.length+')</b>';errs.forEach(function(k){var q=qs[k].q;h+='<div class="exp"><b>'+(k+1)+'. '+esc(q[0])+'</b><br>Sua resposta: '+(resp[k]===undefined?'(em branco)':esc(q[1][resp[k]]))+'<br><b class="ok">Correta: '+esc(q[1][q[2]])+'</b><br>'+esc(q[3])+'</div>';});}
+    h+='</div>';box.innerHTML=h;window.scrollTo(0,0);
+    $('rFim').onclick=function(){tudo();sair();};
+  }
+  desenha();
+}
+
+// ---------- Simulados e erros ----------
 function sims(){
-  var h='<tr><th>#</th><th>Data</th><th>Acertos</th><th>de</th><th>%</th></tr>';
   var datas={1:'12/12',2:'19/12',3:'09/01',4:'16/01',5:'23/01'}, tot={1:30,2:30,3:40,4:75,5:75};
+  var h='<tr><th>#</th><th>Data</th><th>Acertos</th><th>de</th><th>%</th><th></th></tr>';
   for(var n=1;n<=5;n++){
     var r=S.sim[n]||{a:'',t:tot[n]};
     var pct=(r.a!==''&&r.t)?Math.round(100*r.a/r.t):null;
-    h+='<tr><td>'+n+'</td><td>'+datas[n]+'</td><td><input type="number" min="0" data-n="'+n+'" data-k="a" value="'+r.a+'"></td><td><input type="number" min="1" data-n="'+n+'" data-k="t" value="'+(r.t||tot[n])+'"></td><td class="pct '+(pct===null?'':pct>=65?'ok':'bad')+'">'+(pct===null?'-':pct+'%')+'</td></tr>';
+    h+='<tr><td>'+n+'</td><td>'+datas[n]+'</td><td><input type="number" min="0" data-n="'+n+'" data-k="a" value="'+r.a+'"></td><td><input type="number" min="1" data-n="'+n+'" data-k="t" value="'+(r.t||tot[n])+'"></td><td class="pct '+(pct===null?'':pct>=65?'ok':'bad')+'">'+(pct===null?'-':pct+'%')+'</td><td>'+(SIM[n]?'<button data-sim="'+n+'">Fazer</button>':'<span class="small">em breve</span>')+'</td></tr>';
   }
-  var t=document.getElementById('tSim');t.innerHTML=h;
+  var t=$('tSim');t.innerHTML=h;
   [].forEach.call(t.querySelectorAll('input'),function(c){c.onchange=function(){
     var n=c.dataset.n;S.sim[n]=S.sim[n]||{a:'',t:tot[n]};
     S.sim[n][c.dataset.k]=c.value===''?'':+c.value;salva();sims();};});
-  var no=document.getElementById('nota');no.value=S.nota||'';no.oninput=function(){S.nota=no.value;salva();};
+  [].forEach.call(t.querySelectorAll('[data-sim]'),function(b){b.onclick=function(){
+    var n=+b.dataset.sim;
+    if(!confirm('Simulado '+n+': '+SIM[n].length+' perguntas em '+Math.round(SIM[n].length*96/60)+' min, sem ver a correção até o fim. Começar?'))return;
+    var qs=SIM[n].map(function(q,i){return {k:'s'+n+'#'+i,q:q};});
+    quiz('Simulado '+n,qs,{modo:'prova',sim:n,fim:function(){aba('sim');}});};});
+  var no=$('nota');no.value=S.nota||'';no.oninput=function(){S.nota=no.value;salva();};
 }
+function erros(){
+  var ks=Object.keys(S.q).filter(function(k){return S.q[k]===0;});
+  var h='<div class="card"><h2>Revisar erros</h2>';
+  if(!ks.length){h+='<p>Nenhum erro pendente. Os erros aparecem aqui quando você erra nas perguntas ou nos simulados.</p></div>';}
+  else{h+='<p>'+ks.length+' pergunta(s) errada(s). Acertando de novo, elas saem da lista.</p><button id="eIni">Revisar agora</button></div>';}
+  $('v-erros').innerHTML=h;
+  var b=$('eIni');if(b)b.onclick=function(){
+    var qs=ks.map(function(k){return {k:k,q:getQ(k)};}).filter(function(o){return o.q;});
+    quiz('Revisão de erros',qs,{modo:'treino',fim:function(){tudo();aba('erros');}});};
+}
+
 function resumo(){
   var p=progresso(),L=[];
   L.push('Progresso COBIT em '+br(hojeIso)+': '+p.f+'/'+p.tot+' ('+p.pct+'%)');
@@ -214,33 +315,43 @@ function resumo(){
   L.push('Feitos: '+(feitos.length?feitos.join(', '):'nenhum'));
   var ss=[];for(var n=1;n<=5;n++){var r=S.sim[n];if(r&&r.a!=='')ss.push('S'+n+': '+r.a+'/'+r.t+' ('+Math.round(100*r.a/r.t)+'%)');}
   L.push('Simulados: '+(ss.length?ss.join(' | '):'nenhum'));
+  var tot=Object.keys(S.q).length,ac=Object.keys(S.q).filter(function(k){return S.q[k]===1;}).length;
+  L.push('Perguntas respondidas: '+tot+' (acertos atuais '+ac+'; erros pendentes '+nErros()+')');
+  var porDia={};Object.keys(S.q).forEach(function(k){if(S.q[k]===0&&k.charAt(0)!=='s'){var d=k.split('#')[0];porDia[d]=(porDia[d]||0)+1;}});
+  var pd=Object.keys(porDia).sort().map(function(d){return br(d)+': '+porDia[d];});
+  if(pd.length)L.push('Erros por tema/dia: '+pd.join(' | '));
   if(S.nota)L.push('Anotações: '+S.nota);
   return L.join('\n');
 }
-document.getElementById('bCop').onclick=function(){
-  var t=resumo(),m=document.getElementById('cop');
+$('bCop').onclick=function(){
+  var t=resumo(),m=$('cop');
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){m.textContent='Copiado! Cole na conversa com o Claude.';},function(){prompt('Copie o texto:',t);});
 };
 
-// ---- Cronômetro 30 min ----
+// ---------- Cronômetro 30 min ----------
 var TOT=30*60,rest=TOT,iv=null;
-function mostra(){var m=Math.floor(rest/60),s=rest%60;document.getElementById('tm').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
-document.getElementById('bIni').onclick=function(){
+function mostra(){var m=Math.floor(rest/60),s=rest%60;$('tm').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
+$('bIni').onclick=function(){
   if(iv)return;var fim=Date.now()+rest*1000;
   iv=setInterval(function(){rest=Math.max(0,Math.round((fim-Date.now())/1000));mostra();
     if(rest===0){clearInterval(iv);iv=null;if(navigator.vibrate)navigator.vibrate([300,150,300]);alert('Meia hora concluída! Pare por hoje e marque o dia como feito.');}},500);
 };
-document.getElementById('bPar').onclick=function(){if(iv){clearInterval(iv);iv=null;}};
-document.getElementById('bZer').onclick=function(){if(iv){clearInterval(iv);iv=null;}rest=TOT;mostra();};
+$('bPar').onclick=function(){if(iv){clearInterval(iv);iv=null;}};
+$('bZer').onclick=function(){if(iv){clearInterval(iv);iv=null;}rest=TOT;mostra();};
 
-// ---- Abas ----
+// ---------- Abas ----------
 function aba(v){
-  ['hoje','lista','sim'].forEach(function(k){document.getElementById('v-'+k).classList.toggle('hide',k!==v);});
-  [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.classList.toggle('on',a.dataset.v===v);});
+  ['hoje','lista','estudo','sim','erros','quiz'].forEach(function(k){$('v-'+k).classList.toggle('hide',k!==v);});
+  var nav=(v==='estudo'||v==='quiz')?null:v;
+  [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.classList.toggle('on',a.dataset.v===nav);});
   if(v==='lista'){var h=document.querySelector('.hoje2');if(h)h.scrollIntoView({block:'center'});}
 }
 [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.onclick=function(e){e.preventDefault();aba(a.dataset.v);};});
-function tudo(){contagem();progresso();cardHoje();lista();sims();}
+document.addEventListener('click',function(e){
+  var t=e.target.closest?e.target.closest('[data-open]'):null;
+  if(t){e.preventDefault();estudo(t.dataset.open);}
+});
+function tudo(){contagem();progresso();cardHoje();lista();sims();erros();}
 tudo();mostra();
 </script>
 </body>
