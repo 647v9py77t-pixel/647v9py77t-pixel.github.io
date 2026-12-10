@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261208153412';</script>
+<script>window.APP_VERSAO = '20261210153343';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -560,6 +560,13 @@ body.aula-aberta{overflow:hidden}
 @media (prefers-color-scheme:dark){.hoje-mais>summary,.ex-opc>summary,.drone-box>summary{color:var(--h2)}}
 #estDesafios summary{list-style:none;cursor:pointer}#estDesafios summary::-webkit-details-marker{display:none}
 .ct-opc{margin:4px 0 2px 18px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.ct-opc small{color:var(--sub)}.ct-opc-on{font-size:.85em;color:#15803d}
+.est-instr{display:flex;gap:6px;padding:6px}.est-instr button{flex:1;border:0;border-radius:10px;padding:10px;font-size:15px;font-weight:600;background:var(--b2);color:inherit;cursor:pointer}
+.est-instr button.on{background:var(--ac,#0a84ff);color:#fff}
+#p_estudo.so-flauta>:not(#estInstr):not(#flautaEstudo){display:none!important}
+#p_estudo:not(.so-flauta) #flautaEstudo{display:none}
+.fl-barra{height:8px;border-radius:4px;background:var(--b2);overflow:hidden}.fl-barra>div{height:100%;background:var(--ac,#0a84ff)}
+.fl-ok{display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600}.fl-cont{margin:10px 0;padding:10px;border-radius:10px;background:var(--b2)}
+.fl-pt{margin:8px 0;background:#fff;border-radius:8px;padding:4px}
 </style>
 </head>
 <body>
@@ -587,6 +594,8 @@ body.aula-aberta{overflow:hidden}
   </div>
 
   <section class="pane" id="p_estudo">
+    <div class="card est-instr" id="estInstr"><button data-ei="trompete" class="on">🎺 Trompete</button><button data-ei="flauta">🪈 Flauta transversal</button></div>
+    <div id="flautaEstudo"></div>
     <div class="card surd-card"><label class="surd-chk"><input type="checkbox" class="surdinaChk"> 🔇 <b>Estou com surdina</b> <small>(wah-wah / Harmon, a "bubble" de alumínio)</small></label><p class="note surd-info" hidden>Modo surdina ligado: o app aceita o som mais baixo, não conta erro de oitava causado pela surdina e avalia a afinação pela sua constância (a surdina deixa todas as notas mais altas). Desligue quando tirar a surdina.</p></div>
     <div class="card" id="estHoje"></div>
     <div class="card" id="estEtapa"></div>
@@ -4118,6 +4127,18 @@ function loopAf() {
 function mostrarAf(midi) {
   if (midi == null) { $('afNota').innerHTML = '—'; $('afCents').textContent = 'Toque uma nota longa'; $('afPont').style.left = '50%'; $('afPont').className = ''; $('afVal').innerHTML = valvHTML(''); $('afDica').textContent = 'Para afinar o instrumento, toque o Dó do meio (escrito) e o Sol: são notas abertas, sem válvula.'; return; }
   const real = Math.round(midi), cents = Math.round((midi - real) * 100), w = real + 2;
+  // flauta (escolhida na aba Estudo): não transpõe, sem válvulas; afina puxando/empurrando o bocal
+  if (window.flautaAtiva && window.flautaAtiva()) {
+    $('afNota').innerHTML = `${NOMES_PT[mod(real, 12)]}<small>${Math.floor(real / 12) - 1}</small>`;
+    $('afSom').textContent = 'flauta: nota real';
+    $('afCents').textContent = Math.abs(cents) <= 5 ? 'Afinado' : `${cents > 0 ? '+' : ''}${cents} cents · ${cents > 0 ? 'alto' : 'baixo'}`;
+    const pf = $('afPont'); pf.style.left = (50 + Math.max(-50, Math.min(50, cents))) + '%'; pf.className = Math.abs(cents) <= 5 ? 'ok' : Math.abs(cents) <= 15 ? 'am' : 'er';
+    $('afVal').innerHTML = '';
+    $('afDica').textContent = Math.abs(cents) <= 5 ? 'Som no lugar. Segure assim, com o ar firme.' : cents > 0
+      ? 'Alto: se for em todas as notas, puxe o bocal um pouco para fora; numa nota só, dirija o ar um pouco mais para baixo (cubra mais o orifício) e não force o sopro.'
+      : 'Baixo: se for em todas as notas, empurre o bocal para dentro; numa nota só, dirija o ar um pouco mais para cima (descubra o orifício) e acelere o ar.';
+    return;
+  }
   const nome = NOMES_PT[mod(w, 12)], oit = Math.floor(w / 12) - 1;
   $('afNota').innerHTML = `${nome}<small>${oit}</small>`;
   $('afSom').textContent = `escrito para trompete em Si♭ · som real ${NOMES_PT[mod(real, 12)]}`;
@@ -4136,7 +4157,7 @@ function valvHTML(v, cents, w) {
 }
 function refNota(wEscrito) {
   novoCtx('playback'); const a4 = +$('afA4').value || 440;
-  const f = a4 * Math.pow(2, (wEscrito - 2 - 69) / 12);
+  const f = a4 * Math.pow(2, (wEscrito - (window.flautaAtiva && window.flautaAtiva() ? 0 : 2) - 69) / 12);
   const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f;
   const t = ctx.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25, t + 0.05); g.gain.setValueAtTime(0.25, t + 2.5); g.gain.linearRampToValueAtTime(0, t + 3);
   o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 3.1); nos.push(o);
@@ -6842,6 +6863,243 @@ window.addEventListener('DOMContentLoaded', () => {
   if ($('ctNuvem')) nvIniciar();
 });
 window.bibAnaliseLivre = analiseLivre; // para testes
+})();
+</script>
+<script>// ===== Estudo de FLAUTA TRANSVERSAL (do zero) =====
+// Na aba Estudo, o botão 🎺 Trompete / 🪈 Flauta troca o conteúdo. A flauta NÃO transpõe (lê no som real).
+// O plano segue o "Método de iniciação em Flauta Transversal" (Nilson e Cinthia Mascolo), lição por lição, e usa
+// os PDFs do Lucas que estão no Drive dele (acervo extra): Mascolo (2 partes), 17 Estudos, Suzuki 1 e 2, Pozzoli.
+// Os PDFs NÃO vão no site: aqui só os números de lição/página e os nomes para achar no índice da nuvem.
+// A rotina diária segue o que professores recomendam para adulto iniciante: respiração → bocal/notas longas →
+// lição do método → ritmo → música (e técnica depois da Parte II).
+(function () {
+  const $f = id => document.getElementById(id);
+  const escF = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const NOME = ['Dó', 'Dó♯', 'Ré', 'Mi♭', 'Mi', 'Fá', 'Fá♯', 'Sol', 'Sol♯', 'Lá', 'Si♭', 'Si'];
+  const nomeNota = m => NOME[((m % 12) + 12) % 12];
+
+  // Livros (achados no índice da nuvem pelo nome; os que estão em 2 partes têm o corte da página)
+  const LIVROS = {
+    mascolo: { rot: 'Método Mascolo', re: /mascolo.*inicia..o.*parte (\d)/i, corte: 72 },
+    est17: { rot: '17 Estudos (Mascolo)', re: /mascolo.*17 estudos/i },
+    suzuki1: { rot: 'Suzuki vol. 1', re: /suzuki.*vol\. ?1\b/i },
+    suzuki2: { rot: 'Suzuki vol. 2', re: /suzuki.*vol\. ?2\b/i },
+    pozzoli: { rot: 'Pozzoli (ritmo)', re: /pozzoli.*parte (\d)/i, corte: 26 },
+  };
+
+  // Etapas: lições e páginas do método Mascolo (página do PDF = número do índice do livro)
+  const ETAPAS = [
+    { nome: 'Conhecer a flauta e tirar o primeiro som', lic: 'Parte I', pag: [4, 17], notas: [], bocal: true,
+      foco: 'Leia a Parte I com calma: montagem (pág. 6), limpeza (7), como segurar (7–10), postura (11), respiração (13), embocadura (14) e primeiro som só com o bocal (15–16). Não pule: é a base de tudo.' },
+    { nome: 'Primeiras notas: Si, Lá e Sol', lic: 'lições 1 a 13', pag: [20, 21], notas: [71, 69, 67], bocal: true,
+      foco: 'Só a mão esquerda. Use um espelho: flauta paralela aos lábios, ombros soltos. Som antes de velocidade.' },
+    { nome: 'Dó', lic: 'lições 14 a 20', pag: [22, 22], notas: [72], bocal: true,
+      foco: 'No Dó a flauta fica mais leve na mão: firme o apoio no indicador esquerdo e no polegar direito.' },
+    { nome: 'Fá, Si♭ e Fá♯; escalas de Fá e Sol maior', lic: 'lições 21 a 30', pag: [23, 25], notas: [65, 70, 66],
+      foco: 'Entra a mão direita. Dedos curvos e perto das chaves. Escalas devagar, todas as notas com o mesmo som.' },
+    { nome: 'Língua (golpe "T"), colcheias, ligadura e Mi', lic: 'lições 31 a 40', pag: [25, 27], notas: [64],
+      foco: 'A partir da lição 33, toda nota começa com a língua ("tu"). Na ligadura, só a primeira leva língua: o ar não para.' },
+    { nome: 'Ré, Dó grave e Ré agudo', lic: 'lições 41 a 48', pag: [27, 28], notas: [62, 60, 74],
+      foco: 'Graves: ar mais lento e lábios mais soltos, sem diminuir o som. O Ré agudo: mesmo dedilhado com o indicador esquerdo levantado e ar mais rápido.' },
+    { nome: 'Escalas, controle de oitavas e Mi agudo', lic: 'lições 49 a 56', pag: [29, 31], notas: [76],
+      foco: 'Controle de oitavas (lição 54): para subir a oitava, acelere o ar e avance um pouco os lábios — não sopre mais forte.' },
+    { nome: 'Fá e Sol agudos', lic: 'lições 57 a 63', pag: [32, 33], notas: [77, 79],
+      foco: 'Agudos com o ar rápido e a garganta aberta. Se sair a nota de baixo, aproxime o jato de ar da borda.' },
+    { nome: 'Sustenidos (Dó♯, Ré♯, Sol♯), Lá e Si agudos', lic: 'lições 64 a 72', pag: [33, 35], notas: [61, 63, 68, 81, 83],
+      foco: 'Os sustenidos devagar, olhando a figura do dedilhado. House of the Rising Sun e Lully para juntar tudo.' },
+    { nome: 'Ritmos pontuados e Dó agudo', lic: 'lições 73 a 80', pag: [36, 37], notas: [84],
+      foco: 'Semínima pontuada e colcheia pontuada: conte em voz alta antes de tocar. Bata palmas no ritmo.' },
+    { nome: 'Tipos de ligadura e síncope', lic: 'lições 81 a 91', pag: [38, 40], notas: [],
+      foco: 'Refaça os exercícios com cada tipo de ligadura que o método pede. Síncope: sinta o tempo no pé.' },
+    { nome: 'Ré agudo da 3ª oitava e semicolcheias', lic: 'lições 92 a 100', pag: [41, 42], notas: [86], musicas: true,
+      foco: 'A partir da lição 96 entram as músicas cristãs (Parte IV) e as peças fáceis (Parte V), em paralelo.' },
+    { nome: 'Mi e Fá agudos, compasso composto', lic: 'lições 101 a 112', pag: [43, 45], notas: [88, 89], musicas: true,
+      foco: 'Escalas bem lentas para o som da 3ª oitava não ficar estridente. Compasso composto: conte em 2 grupos de 3.' },
+    { nome: 'Sol e Lá agudos — fim da Parte II', lic: 'lições 113 a 119', pag: [46, 52], notas: [91, 93], musicas: true, tecnica: true,
+      foco: 'Fim da Parte II. A página 52 tem o que você deve ter conquistado: embocadura, postura, respiração e articulação.' },
+    { nome: 'Vibrato, dinâmica e adornos', lic: 'Parte III', pag: [53, 59], notas: [], musicas: true, tecnica: true,
+      foco: 'Vibrato pela coluna de ar (garganta/diafragma), devagar e regular. Dinâmicas: no piano o som não pode cair.' },
+    { nome: 'Estudos diários de sonoridade e técnica', lic: 'Partes VII e VIII', pag: [93, 121], notas: [], musicas: true, tecnica: true,
+      foco: 'Escalas maiores e menores, intervalos e cromática todo dia (Parte VII) e os duos de escala (Parte VIII).' },
+    { nome: 'Golpe de língua duplo e triplo', lic: 'Parte IX', pag: [122, 128], notas: [], musicas: true, tecnica: true,
+      foco: '"Te-Que" (duplo) e "Te-Que-Te" (triplo): primeiro só falando, depois numa nota só, bem lento.' },
+  ];
+  const TOTAL = ETAPAS.length;
+
+  // ---------- progresso (só neste aparelho) ----------
+  const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  let F = null;
+  function carregar() {
+    try { F = JSON.parse(localStorage.getItem('tp_flauta') || 'null'); } catch (e) {}
+    F = Object.assign({ etapa: 0, feito: {}, suzuki1: 1, suzuki2: 1, pozzoli: 1, est17: 1, p4: 60, p5: 67 }, F || {});
+  }
+  function salvar() { try { localStorage.setItem('tp_flauta', JSON.stringify(F)); } catch (e) {} }
+  const ativa = () => { try { return localStorage.getItem('tp_estInstr') === 'flauta'; } catch (e) { return false; } };
+  window.flautaAtiva = ativa;
+
+  // ---------- som de referência (timbre suave de flauta) ----------
+  let ctx = null, nos = [], tPlay = null;
+  function pararSom() { nos.forEach(o => { try { o.stop(); } catch (e) {} }); nos = []; clearTimeout(tPlay); document.querySelectorAll('.fl-ouvir').forEach(b => b.textContent = '▶ Ouvir'); }
+  function tocar(seq, bpm, bt) {
+    pararSom();
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume();
+    const real = new Float32Array([0, 1, 0.28, 0.1, 0.04]), wave = ctx.createPeriodicWave(real, new Float32Array(real.length));
+    const q = 60 / bpm; let t = ctx.currentTime + 0.15;
+    seq.forEach(([m, d]) => {
+      const dur = d * q;
+      if (m != null) {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.setPeriodicWave(wave); o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18, t + 0.09); g.gain.setValueAtTime(0.18, t + dur - 0.2); g.gain.linearRampToValueAtTime(0, t + dur - 0.05);
+        o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur); nos.push(o);
+      }
+      t += dur;
+    });
+    if (bt) { bt.textContent = '■ Parar'; tPlay = setTimeout(pararSom, (t - ctx.currentTime) * 1000 + 200); }
+  }
+
+  // ---------- notas longas do dia (com as notas já aprendidas) ----------
+  function notasAprendidas(i) { const s = []; for (let k = 0; k <= i; k++) ETAPAS[k].notas.forEach(m => { if (!s.includes(m)) s.push(m); }); return s; }
+  function longasDoDia(i) {
+    const ap = notasAprendidas(i); if (!ap.length) return null;
+    // as novas da etapa + as mais confortáveis (Sol, Lá, Si) e o resto em rodízio pelo dia
+    const novas = ETAPAS[i].notas, base = [67, 69, 71, 72, 70, 65, 64, 62];
+    const dia = Math.floor(Date.now() / 86400000);
+    const resto = ap.filter(m => !novas.includes(m));
+    const giro = resto.length ? resto.slice(dia % resto.length).concat(resto.slice(0, dia % resto.length)) : [];
+    const lista = [...novas, ...base.filter(m => resto.includes(m)).slice(0, 2), ...giro].filter((m, k, a) => a.indexOf(m) === k).slice(0, 6);
+    return lista.sort((a, b) => b - a);   // descendo: começa na região média e vai ao grave
+  }
+  function abcNota(m) { const L = ['C', '^C', 'D', '_E', 'E', 'F', '^F', 'G', '^G', 'A', '_B', 'B'][m % 12], o = Math.floor(m / 12) - 1;
+    const base = L.replace(/[\^_]/, ''), acc = L.length > 1 ? L[0] : '';
+    return acc + (o >= 5 ? base.toLowerCase() + "'".repeat(o - 5) : base + ','.repeat(4 - o)); }
+  function abcLongas(lista) {
+    let abc = `X:1\nM:4/4\nL:1/4\nQ:1/4=60\nK:C\n%%vocalfont Helvetica 13 bold\n`;
+    for (let k = 0; k < lista.length; k += 3) {   // 3 notas por linha (nota + pausa para respirar)
+      const g = lista.slice(k, k + 3);
+      abc += g.map(m => abcNota(m) + '4 | z4 |').join(' ') + '\nw: ' + g.map(m => nomeNota(m) + ' |').join(' ') + '\n';
+    }
+    return abc;
+  }
+
+  // ---------- abrir o PDF do método na página ----------
+  async function abrirLivro(chave, pag) {
+    const L = LIVROS[chave];
+    if (typeof NV === 'undefined' || !NV.itens || !NV.itens.length) { alert('Os métodos de flauta ficam no seu Google Drive. Abra ⛪ Culto › ☁️ Nuvem e entre com sua conta Google, depois volte aqui.'); return; }
+    let parte = 1, p = pag || 1;
+    if (L.corte && p > L.corte) { parte = 2; p -= L.corte; }
+    const n = NV.itens.find(x => L.re.test(x.n) && (!L.corte || +((x.n.match(L.re) || [])[1]) === parte));
+    if (!n) { alert(`Não achei "${L.rot}" no índice da nuvem. Toque em 🔄 na faixa ☁️ do Culto para atualizar o índice.`); return; }
+    const m = await nvBaixarUI(n); if (!m) return;
+    await acAbrir(m.id, p, false);
+  }
+
+  // ---------- respiração guiada ----------
+  let tResp = null;
+  function respirar(el, bt) {
+    if (tResp) { clearInterval(tResp); tResp = null; el.textContent = ''; bt.textContent = '🌬️ Respirar junto (1 min)'; return; }
+    bt.textContent = '■ Parar'; let s = 0; const ciclo = 12, voltas = 5;
+    const passo = () => {
+      const k = s % ciclo, v = Math.floor(s / ciclo);
+      if (v >= voltas) { clearInterval(tResp); tResp = null; el.textContent = '✅ Pronto. Agora o som.'; bt.textContent = '🌬️ Respirar junto (1 min)'; return; }
+      el.textContent = k < 4 ? `Inspire pelo nariz e boca, barriga para fora… ${4 - k}` : `Solte num "sss" longo e firme… ${ciclo - k}`;
+      s++;
+    };
+    passo(); tResp = setInterval(passo, 1000);
+  }
+
+  // ---------- desenho ----------
+  const feitoHoje = id => !!(F.feito[hoje()] && F.feito[hoje()][id]);
+  function marcar(id, v) { const h = hoje(); F.feito[h] = F.feito[h] || {}; F.feito[h][id] = v;
+    // guarda só os últimos 60 dias
+    const ds = Object.keys(F.feito).sort(); while (ds.length > 60) delete F.feito[ds.shift()];
+    salvar(); }
+  function item(id, icone, nome, meta, corpo) {
+    return `<details class="card est-area fl-item" data-id="${id}"><summary><span class="ck">${feitoHoje(id) ? '✅' : icone}</span><span class="nm">${escF(nome)}</span><span class="mt">${escF(meta)}</span></summary>
+      <div class="est-corpo" style="padding:4px 16px 16px">${corpo}
+      <label class="fl-ok"><input type="checkbox" data-ok="${id}" ${feitoHoje(id) ? 'checked' : ''}> Fiz hoje</label></div></details>`;
+  }
+  function contador(chave, campo, min, max, txt) {
+    const p = F[campo];
+    return `<div class="fl-cont">${txt} <b>pág. ${p}</b>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="b mini" data-livro="${chave}" data-pag="${p}">📖 Abrir</button>
+      <button class="b b2 mini" data-mais="${campo}" data-max="${max}">✓ Próxima página</button>
+      ${p > min ? `<button class="b b2 mini" data-menos="${campo}" data-min="${min}">◀</button>` : ''}</div></div>`;
+  }
+  function desenhar() {
+    const box = $f('flautaEstudo'); if (!box) return;
+    pararSom();
+    const i = Math.min(F.etapa, TOTAL - 1), E = ETAPAS[i];
+    const feitos = Object.values(F.feito[hoje()] || {}).filter(Boolean).length;
+    const ap = notasAprendidas(i);
+    let h = `<div class="card"><h2 style="margin:0 0 4px">🪈 Flauta transversal</h2>
+      <p class="note" style="margin:0 0 8px">Etapa <b>${i + 1} de ${TOTAL}</b>: ${escF(E.nome)} · ${escF(E.lic)} (pág. ${E.pag[0]}${E.pag[1] !== E.pag[0] ? '–' + E.pag[1] : ''})</p>
+      <div class="fl-barra"><div style="width:${Math.round(i / (TOTAL - 1) * 100)}%"></div></div>
+      <p class="note" style="margin:8px 0 0">${ap.length ? 'Notas que você já sabe: ' + ap.slice().sort((a, b) => a - b).map(m => nomeNota(m) + (Math.floor(m / 12) - 1)).join(', ') + '.' : 'Ainda sem notas: primeiro o som, só com o bocal.'}
+      Hoje: <b>${feitos}</b> parte(s) feita(s). Uma etapa leva de 1 a 2 semanas — passe quando tocar as lições sem esforço.</p>
+      <div class="row" style="gap:8px;margin-top:10px">${i < TOTAL - 1 ? '<button class="b mini" id="flProx">✓ Terminei esta etapa</button>' : ''}${i > 0 ? '<button class="b b2 mini" id="flVolta">◀ Etapa anterior</button>' : ''}
+      <button class="b b2 mini" data-livro="mascolo" data-pag="18">🖐️ Tabela de dedilhado</button></div></div>`;
+    h += item('resp', '🌬️', 'Respiração e postura', '3 min',
+      `<p>De pé, ombros soltos, flauta paralela aos lábios. Respire baixo (barriga e costelas), sem levantar os ombros. Método: pág. 11 e 13.</p>
+       <button class="b b2 mini" id="flResp">🌬️ Respirar junto (1 min)</button><p class="note" id="flRespTxt" style="font-size:16px;min-height:22px"></p>`);
+    if (E.bocal) h += item('bocal', '🎵', 'Som só com o bocal', '3–5 min',
+      `<p>Só o bocal (sem o corpo da flauta). Lábios relaxados, um furinho pequeno no meio, o ar bate na borda do orifício. Sopre "pu" sem estufar as bochechas.</p>
+       <p>Com a ponta do bocal <b>aberta</b> o som fica perto do <b>Lá agudo</b>; tapando a ponta com a palma da mão, perto do <b>Lá</b> uma oitava abaixo. Confira no 🎯 Afinador (ele mostra a nota real da flauta).</p>
+       <p class="note">Faça 10 sons de 4 tempos, descansando entre eles. Se ficar tonto, pare e respire normal. Método: pág. 14–16.</p>
+       <div class="row" style="gap:8px"><button class="b b2 mini" data-ref="81">▶ Lá agudo</button><button class="b b2 mini" data-ref="69">▶ Lá</button><button class="b b2 mini" id="flAf">🎯 Afinador</button></div>`);
+    const lg = longasDoDia(i);
+    if (lg) h += item('longas', '🎯', 'Notas longas', '5–8 min',
+      `<p>Cada nota 4 tempos (♩=60), descanse 4. Som cheio e parado, sem balançar a afinação. Ouça a referência e depois toque junto do 🎯 Afinador.</p>
+       <div class="fl-pt" id="flLongas"></div>
+       <div class="row" style="gap:8px"><button class="b mini fl-ouvir" id="flOuvirL">▶ Ouvir</button><button class="b b2 mini" id="flAf2">🎯 Afinador</button></div>`);
+    h += item('licao', '📖', `Lição do método: ${E.lic}`, '10–15 min',
+      `<p>${escF(E.foco)}</p><p class="note">Método de iniciação em Flauta Transversal (Nilson e Cinthia Mascolo). Faça devagar; repita a lição no dia seguinte se ainda tiver erro.</p>
+       <div class="row" style="gap:8px"><button class="b mini" data-livro="mascolo" data-pag="${E.pag[0]}">📖 Abrir na pág. ${E.pag[0]}</button></div>`);
+    if (i >= 4) h += item('ritmo', '🥁', 'Leitura de ritmo (Pozzoli)', '5 min',
+      `<p>Primeiro bata palmas contando os tempos em voz alta; depois toque o ritmo numa nota só (Si ou Lá). Uma página por dia; passe quando sair sem parar.</p>` + contador('pozzoli', 'pozzoli', 1, 52, 'Pozzoli, ditado rítmico:'));
+    if (i >= 6) h += item('musica', '🎶', 'Música', '10 min',
+      `<p>Toque como se estivesse cantando: frase inteira num ar só, respirando nas pausas.</p>` +
+      contador('suzuki1', 'suzuki1', 1, 21, 'Suzuki vol. 1:') +
+      (F.suzuki1 >= 21 ? contador('suzuki2', 'suzuki2', 1, 15, 'Suzuki vol. 2:') : '') +
+      (E.musicas ? contador('mascolo', 'p4', 60, 66, 'Músicas cristãs (Parte IV):') + contador('mascolo', 'p5', 67, 75, 'Peças fáceis (Parte V):') : ''));
+    if (E.tecnica) h += item('tecnica', '⚡', 'Técnica e sonoridade', '10 min',
+      `<p>Um estudo por semana, devagar e com metrônomo; suba a velocidade só quando sair limpo.</p>` + contador('est17', 'est17', 1, 20, '17 Estudos (Mascolo):'));
+    h += `<p class="note" style="text-align:center">Os métodos (Mascolo, Suzuki, Pozzoli) abrem do seu Google Drive e ficam guardados no aparelho. O progresso fica só neste aparelho.</p>`;
+    box.innerHTML = h;
+    if (lg) { const host = $f('flLongas'); try { ABCJS.renderAbc(host, abcLongas(lg), { responsive: 'resize', paddingtop: 0, paddingbottom: 0 }); } catch (e) {}
+      $f('flOuvirL').onclick = e => { if (nos.length) { pararSom(); return; } tocar(lg.flatMap(m => [[m, 4], [null, 4]]), 60, e.target); }; }
+    ligar(box);
+  }
+  function ligar(box) {
+    box.querySelectorAll('[data-ok]').forEach(c => c.onchange = () => { marcar(c.dataset.ok, c.checked); const ck = c.closest('details').querySelector('.ck'); if (ck) ck.textContent = c.checked ? '✅' : '•'; });
+    box.querySelectorAll('[data-livro]').forEach(b => b.onclick = () => abrirLivro(b.dataset.livro, +b.dataset.pag));
+    box.querySelectorAll('[data-mais]').forEach(b => b.onclick = () => { const c = b.dataset.mais; F[c] = Math.min(+b.dataset.max, F[c] + 1); salvar(); desenhar(); });
+    box.querySelectorAll('[data-menos]').forEach(b => b.onclick = () => { const c = b.dataset.menos; F[c] = Math.max(+b.dataset.min, F[c] - 1); salvar(); desenhar(); });
+    box.querySelectorAll('[data-ref]').forEach(b => b.onclick = () => tocar([[+b.dataset.ref, 4]], 60));
+    ['flAf', 'flAf2'].forEach(id => { const b = $f(id); if (b) b.onclick = () => { pararSom(); tab('afinador'); }; });
+    const r = $f('flResp'); if (r) r.onclick = () => respirar($f('flRespTxt'), r);
+    const p = $f('flProx'); if (p) p.onclick = () => { if (!confirm('Passar para a próxima etapa? Só passe quando tocar as lições desta etapa sem esforço.')) return; F.etapa++; salvar(); desenhar(); window.scrollTo(0, 0); };
+    const v = $f('flVolta'); if (v) v.onclick = () => { F.etapa = Math.max(0, F.etapa - 1); salvar(); desenhar(); };
+  }
+
+  // ---------- troca Trompete / Flauta ----------
+  function aplicar() {
+    const fl = ativa(), pane = $f('p_estudo'); if (!pane) return;
+    pane.classList.toggle('so-flauta', fl);
+    document.querySelectorAll('#estInstr [data-ei]').forEach(b => b.classList.toggle('on', (b.dataset.ei === 'flauta') === fl));
+    const s = $f('afSom'); if (s && !s.dataset.fixo) s.textContent = fl ? 'flauta: nota real' : 'escrito para trompete em Si♭';
+    if (fl) desenhar(); else pararSom();
+  }
+  function iniciar() {
+    carregar();
+    document.querySelectorAll('#estInstr [data-ei]').forEach(b => b.onclick = () => {
+      try { localStorage.setItem('tp_estInstr', b.dataset.ei); } catch (e) {}
+      aplicar();
+    });
+    aplicar();
+  }
+  window.flautaTeste = { ETAPAS, LIVROS, longasDoDia, abcLongas, notasAprendidas };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
 </script>
 <script>// ===== Atualização automática =====
