@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261210153343';</script>
+<script>window.APP_VERSAO = '20261210155442';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -6777,6 +6777,8 @@ window.syncTeste = { syncJuntar, syncJuntarEstudo, syncAnotPortavel, syncAnotLoc
 
 // Para a aba Estudo (hinos em MIDI): índice e download da nuvem
 window.nuvem = { itens: () => NV.itens, baixar: (id, k) => nvApi(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, true, k ? id + '/' + k : ''), token: () => !!nvToken(), entrar: nvEntrar };
+// Estudo de flauta (flauta.js, fora deste bloco): ler/atualizar o índice, baixar e abrir um PDF da nuvem numa página
+window.flautaNuvem = { itens: () => NV.itens, carregar: nvCarregarIndice, atualizar: nvAtualizarIndice, token: () => !!nvToken(), entrar: nvEntrar, baixarUI: nvBaixarUI, abrir: (id, pag) => acAbrir(id, pag, false), toast: toastB };
 window.rpTestar = { paginarTexto, rpFontes, acSincronizar, grupoDe, lerListaCulto };   // para testes
 
 // ---------- Início ----------
@@ -6985,13 +6987,23 @@ window.bibAnaliseLivre = analiseLivre; // para testes
   // ---------- abrir o PDF do método na página ----------
   async function abrirLivro(chave, pag) {
     const L = LIVROS[chave];
-    if (typeof NV === 'undefined' || !NV.itens || !NV.itens.length) { alert('Os métodos de flauta ficam no seu Google Drive. Abra ⛪ Culto › ☁️ Nuvem e entre com sua conta Google, depois volte aqui.'); return; }
     let parte = 1, p = pag || 1;
     if (L.corte && p > L.corte) { parte = 2; p -= L.corte; }
-    const n = NV.itens.find(x => L.re.test(x.n) && (!L.corte || +((x.n.match(L.re) || [])[1]) === parte));
-    if (!n) { alert(`Não achei "${L.rot}" no índice da nuvem. Toque em 🔄 na faixa ☁️ do Culto para atualizar o índice.`); return; }
-    const m = await nvBaixarUI(n); if (!m) return;
-    await acAbrir(m.id, p, false);
+    const N = window.flautaNuvem; if (!N) { alert('Abra a aba ⛪ Culto uma vez e volte aqui.'); return; }
+    const achar = () => (N.itens() || []).find(x => L.re.test(x.n) && (!L.corte || +((x.n.match(L.re) || [])[1]) === parte));
+    // o índice da nuvem só é lido ao abrir o Culto: aqui lê do aparelho e, se faltar o livro, baixa o índice novo
+    if (!(N.itens() || []).length) { try { await N.carregar(); } catch (e) {} }
+    let n = achar();
+    if (!n && N.token()) {
+      try { N.toast('☁️ Atualizando o índice da nuvem…'); await N.atualizar(); } catch (e) { if (e.message === 'login') { if (confirm('O acesso ao Google expirou (dura 1 hora). Entrar de novo?')) N.entrar(); return; } }
+      n = achar();
+    }
+    if (!n) {
+      if (!N.token()) { if (confirm('Os métodos de flauta ficam no seu Google Drive. Entrar com sua conta Google agora?')) N.entrar(); return; }
+      alert(`Não achei "${L.rot}" no índice da nuvem. Toque em 🔄 na faixa ☁️ do Culto e tente de novo.`); return;
+    }
+    const m = await N.baixarUI(n); if (!m) return;
+    await N.abrir(m.id, p);
   }
 
   // ---------- respiração guiada ----------
