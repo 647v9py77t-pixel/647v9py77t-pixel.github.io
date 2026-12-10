@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f2a43">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Estudo COBIT">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="cobit.webmanifest">
+<link rel="apple-touch-icon" href="cobit-icon-180.png">
+<title>Estudo COBIT</title>
+<style>
+:root{--bg:#0f2a43;--card:#16385a;--ln:#24507c;--tx:#eaf2fb;--mut:#9db8d3;--ok:#3ecf8e;--hl:#ffd166;--bad:#ff7b7b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.w{max-width:720px;margin:0 auto;padding:14px 14px 80px}
+h1{font-size:20px;margin:6px 0 2px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:12px 14px;margin:10px 0}
+.bar{height:12px;background:#0b1f33;border-radius:8px;overflow:hidden;margin:8px 0 4px}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,#3ecf8e,#7be3b3);width:0;transition:width .3s}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.big{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}
+button{background:#2a6fb0;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:600}
+button.sec{background:#24507c}
+button:active{opacity:.8}
+.hoje{border-color:var(--hl);box-shadow:0 0 0 1px var(--hl) inset}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:9px;background:#0b1f33;color:var(--mut);margin-left:6px}
+.sem{margin:18px 0 4px;color:var(--mut);font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+.it{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid #1d4468}
+.it input{width:26px;height:26px;flex:none;margin-top:1px;accent-color:#3ecf8e}
+.it .d{color:var(--mut);font-size:13px;white-space:nowrap;min-width:64px}
+.it.done .t{color:var(--mut);text-decoration:line-through}
+.it.hoje2{background:#1a4268;border-radius:10px}
+.it.sim .t,.it.psi .t,.it.prova .t{font-weight:700}
+.it.livre{opacity:.6}
+.it.livre .t{font-style:italic}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;text-align:left;border-bottom:1px solid #1d4468}
+input[type=number]{width:62px;padding:6px;border-radius:8px;border:1px solid var(--ln);background:#0b1f33;color:var(--tx);font-size:15px}
+textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--ln);background:#0b1f33;color:var(--tx);padding:10px;font-size:15px}
+.pct{font-weight:700}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.small{font-size:13px;color:var(--mut)}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#0b1f33;border-top:1px solid var(--ln);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+.nav a{flex:1;text-align:center;padding:12px 4px;color:var(--mut);font-size:13px;text-decoration:none}
+.nav a.on{color:var(--hl);font-weight:700}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>Estudo COBIT 2019 Foundation</h1>
+<div class="sub" id="cont"></div>
+
+<div id="v-hoje">
+  <div class="card hoje" id="cardHoje"></div>
+  <div class="card">
+    <div class="row"><div class="big" id="tm">30:00</div>
+      <button id="bIni">Iniciar 30 min</button><button class="sec" id="bPar">Pausar</button><button class="sec" id="bZer">Zerar</button></div>
+    <div class="small">Máximo de meia hora por dia: 15 min lendo o resumo, 10 min de perguntas, 5 min anotando o que errou.</div>
+  </div>
+  <div class="card"><b>Progresso</b>
+    <div class="bar"><i id="barra"></i></div>
+    <div class="small" id="prog"></div>
+    <div class="row" style="margin-top:8px"><button class="sec" id="bCop">Copiar progresso</button><span class="small" id="cop"></span></div>
+  </div>
+</div>
+
+<div id="v-lista" class="hide"></div>
+
+<div id="v-sim" class="hide">
+  <div class="card"><b>Simulados</b> <span class="small">(sábados às 14h)</span>
+    <table id="tSim"></table>
+    <div class="small" style="margin-top:8px">Meta: acima de 65% (≈ 49 de 75). Mire em 75% para ter margem.</div>
+  </div>
+  <div class="card"><b>Anotações (erros e dúvidas)</b><br><br><textarea id="nota" placeholder="Anote aqui o que errou ou não entendeu…"></textarea></div>
+</div>
+</div>
+
+<div class="nav">
+  <a href="#hoje" class="on" data-v="hoje">Hoje</a>
+  <a href="#lista" data-v="lista">Checklist</a>
+  <a href="#sim" data-v="sim">Simulados</a>
+</div>
+
+<script>
+// ---- Dados do plano (prova: sex 29/01/2027 19h, espanhol) ----
+var PROVA = new Date(2027,0,29,19,0);
+var P = [
+ ['Semana 1 - Fundamentos'],
+ ['d','2026-12-08','Governança × gestão; papéis (conselho, executivos)'],
+ ['d','2026-12-09','6 princípios do sistema de governança + 3 do framework'],
+ ['d','2026-12-10','7 componentes; modelo genérico dos componentes'],
+ ['d','2026-12-11','Áreas de foco; fatores de desenho (visão geral)'],
+ ['s','2026-12-12','Simulado 01 (diagnóstico, 30 q, ~30 min) às 14h + anotar erros',1],
+ ['Semana 2 - Cascata de metas, EDM e APO'],
+ ['d','2026-12-14','Cascata de metas: necessidades das partes interessadas → 13 metas corporativas (BSC)'],
+ ['d','2026-12-15','13 metas de alinhamento → objetivos de governança/gestão'],
+ ['d','2026-12-16','EDM01–EDM05'],
+ ['d','2026-12-17','APO01–APO07'],
+ ['d','2026-12-18','APO08–APO14'],
+ ['s','2026-12-19','Simulado 02 (30 q, ~30 min) às 14h',2],
+ ['Semana 3 - BAI e DSS (24 a 27/12: Natal, livre)'],
+ ['d','2026-12-21','BAI01–BAI06'],
+ ['d','2026-12-22','BAI07–BAI11'],
+ ['d','2026-12-23','DSS01–DSS06'],
+ ['Semana 4 - MEA e desempenho (31/12 a 03/01: Ano-novo, livre)'],
+ ['d','2026-12-28','MEA01–MEA04'],
+ ['d','2026-12-29','Gestão do desempenho (CPM): níveis de capacidade 0–5 (processos)'],
+ ['d','2026-12-30','Níveis de maturidade (áreas de foco); componentes × níveis'],
+ ['Semana 5 - Desenho e implementação'],
+ ['d','2027-01-04','11 fatores de desenho em detalhe'],
+ ['d','2027-01-05','Fluxo de desenho em 4 etapas'],
+ ['d','2027-01-06','Implementação: 7 fases do ciclo de vida'],
+ ['d','2027-01-07','3 perspectivas (programa, mudança, melhoria contínua); business case'],
+ ['d','2027-01-08','Revisão geral pelo resumo'],
+ ['s','2027-01-09','Simulado 03 (40 q, ritmo de prova) às 14h',3],
+ ['Semana 6 - Revisão dos erros'],
+ ['d','2027-01-11','Revisar erros dos simulados 01–03'],
+ ['d','2027-01-12','Revisão EDM + APO'],
+ ['d','2027-01-13','Revisão BAI + DSS + MEA'],
+ ['d','2027-01-14','Glossário espanhol'],
+ ['d','2027-01-15','Simulado do curso (bloco curto)'],
+ ['s','2027-01-16','Simulado 04 COMPLETO: 75 q / 120 min, às 14h (igual à prova)',4],
+ ['Semana 7 - Pontos fracos'],
+ ['d','2027-01-18','Revisar erros do simulado 04'],
+ ['d','2027-01-19','Pontos fracos do 04'],
+ ['d','2027-01-20','Cascata de metas + fatores de desenho (os mais cobrados)'],
+ ['d','2027-01-21','CPM + implementação'],
+ ['d','2027-01-22','Glossário espanhol + simulado curto'],
+ ['s','2027-01-23','Simulado 05 COMPLETO: 75 q / 120 min, às 14h (ensaio geral)',5],
+ ['p','2027-01-24','PSI: Verificação de Sistema + foto do documento + Tutorial Test (20h30, no PC da prova)'],
+ ['Semana 8 - Reta final'],
+ ['d','2027-01-25','Revisar erros do simulado 05'],
+ ['d','2027-01-26','Resumo de 1 página'],
+ ['d','2027-01-27','Revisão do resumo (prazo final para remarcar a prova: 19h)'],
+ ['d','2027-01-28','Leitura leve; descanso; separar o documento e preparar a mesa'],
+ ['x','2027-01-29','PROVA às 19h: check-in ~30 min antes, documento com foto e assinatura, PC na tomada, sem fone/celular']
+];
+var KEY='cobit_v1';
+var S=JSON.parse(localStorage.getItem(KEY)||'{"ok":{},"sim":{},"nota":""}');
+function salva(){localStorage.setItem(KEY,JSON.stringify(S));}
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function br(s){var a=s.split('-');var dias=['dom','seg','ter','qua','qui','sex','sáb'];var d=new Date(+a[0],+a[1]-1,+a[2]);return dias[d.getDay()]+' '+a[2]+'/'+a[1];}
+var itens=P.filter(function(x){return x.length>1;});
+var hojeIso=iso(new Date());
+
+function contagem(){
+  var ms=PROVA-new Date();var dd=Math.ceil(ms/86400000);
+  document.getElementById('cont').textContent= dd>0 ? ('Prova em '+dd+' dia'+(dd>1?'s':'')+' - sex 29/01/2027, 19h (espanhol)') : 'Dia da prova passou';
+}
+function progresso(){
+  var tot=itens.length, f=itens.filter(function(i){return S.ok[i[1]];}).length;
+  var pct=Math.round(100*f/tot);
+  document.getElementById('barra').style.width=pct+'%';
+  document.getElementById('prog').textContent=f+' de '+tot+' itens concluídos ('+pct+'%)';
+  return {f:f,tot:tot,pct:pct};
+}
+function proximo(){
+  var pend=itens.filter(function(i){return !S.ok[i[1]] && i[1]<=hojeIso;});
+  var hoje=itens.filter(function(i){return i[1]===hojeIso;})[0];
+  var fut=itens.filter(function(i){return !S.ok[i[1]] && i[1]>hojeIso;})[0];
+  return {pend:pend,hoje:hoje,fut:fut};
+}
+function cardHoje(){
+  var n=proximo(),h='';
+  if(n.hoje){
+    h='<b>Hoje, '+br(n.hoje[1])+'</b><span class="tag">30 min</span><br>'+n.hoje[2]+
+      '<div class="row" style="margin-top:8px"><button id="bFeito">'+(S.ok[n.hoje[1]]?'Desmarcar':'Marcar como feito')+'</button></div>';
+  }else if(n.fut){
+    h='<b>Hoje: livre</b> (sem estudo marcado)<br><span class="small">Próximo: '+br(n.fut[1])+' - '+n.fut[2]+'</span>';
+  }else{h='<b>Plano concluído</b>';}
+  if(n.pend.length){
+    var atr=n.pend.filter(function(i){return !n.hoje||i[1]!==n.hoje[1];});
+    if(atr.length) h+='<div class="small" style="margin-top:8px;color:var(--hl)">Atrasados: '+atr.length+' (veja na aba Checklist)</div>';
+  }
+  var c=document.getElementById('cardHoje');c.innerHTML=h;
+  var b=document.getElementById('bFeito');
+  if(b)b.onclick=function(){S.ok[n.hoje[1]]=!S.ok[n.hoje[1]];salva();tudo();};
+}
+function lista(){
+  var h='',i;
+  P.forEach(function(x){
+    if(x.length===1){h+='<div class="sem">'+x[0]+'</div>';return;}
+    var cls='it '+(x[0]==='s'?'sim':x[0]==='p'?'psi':x[0]==='x'?'prova':'')+(S.ok[x[1]]?' done':'')+(x[1]===hojeIso?' hoje2':'');
+    h+='<label class="'+cls+'"><input type="checkbox" data-id="'+x[1]+'" '+(S.ok[x[1]]?'checked':'')+'><span class="d">'+br(x[1])+'</span><span class="t">'+x[2]+'</span></label>';
+  });
+  var el=document.getElementById('v-lista');el.innerHTML=h;
+  [].forEach.call(el.querySelectorAll('input'),function(c){c.onchange=function(){S.ok[c.dataset.id]=c.checked;salva();tudo();};});
+}
+function sims(){
+  var h='<tr><th>#</th><th>Data</th><th>Acertos</th><th>de</th><th>%</th></tr>';
+  var datas={1:'12/12',2:'19/12',3:'09/01',4:'16/01',5:'23/01'}, tot={1:30,2:30,3:40,4:75,5:75};
+  for(var n=1;n<=5;n++){
+    var r=S.sim[n]||{a:'',t:tot[n]};
+    var pct=(r.a!==''&&r.t)?Math.round(100*r.a/r.t):null;
+    h+='<tr><td>'+n+'</td><td>'+datas[n]+'</td><td><input type="number" min="0" data-n="'+n+'" data-k="a" value="'+r.a+'"></td><td><input type="number" min="1" data-n="'+n+'" data-k="t" value="'+(r.t||tot[n])+'"></td><td class="pct '+(pct===null?'':pct>=65?'ok':'bad')+'">'+(pct===null?'-':pct+'%')+'</td></tr>';
+  }
+  var t=document.getElementById('tSim');t.innerHTML=h;
+  [].forEach.call(t.querySelectorAll('input'),function(c){c.onchange=function(){
+    var n=c.dataset.n;S.sim[n]=S.sim[n]||{a:'',t:tot[n]};
+    S.sim[n][c.dataset.k]=c.value===''?'':+c.value;salva();sims();};});
+  var no=document.getElementById('nota');no.value=S.nota||'';no.oninput=function(){S.nota=no.value;salva();};
+}
+function resumo(){
+  var p=progresso(),L=[];
+  L.push('Progresso COBIT em '+br(hojeIso)+': '+p.f+'/'+p.tot+' ('+p.pct+'%)');
+  var atr=itens.filter(function(i){return !S.ok[i[1]]&&i[1]<hojeIso;}).map(function(i){return br(i[1]);});
+  L.push('Atrasados: '+(atr.length?atr.join(', '):'nenhum'));
+  var feitos=itens.filter(function(i){return S.ok[i[1]];}).map(function(i){return br(i[1]);});
+  L.push('Feitos: '+(feitos.length?feitos.join(', '):'nenhum'));
+  var ss=[];for(var n=1;n<=5;n++){var r=S.sim[n];if(r&&r.a!=='')ss.push('S'+n+': '+r.a+'/'+r.t+' ('+Math.round(100*r.a/r.t)+'%)');}
+  L.push('Simulados: '+(ss.length?ss.join(' | '):'nenhum'));
+  if(S.nota)L.push('Anotações: '+S.nota);
+  return L.join('\n');
+}
+document.getElementById('bCop').onclick=function(){
+  var t=resumo(),m=document.getElementById('cop');
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){m.textContent='Copiado! Cole na conversa com o Claude.';},function(){prompt('Copie o texto:',t);});
+};
+
+// ---- Cronômetro 30 min ----
+var TOT=30*60,rest=TOT,iv=null;
+function mostra(){var m=Math.floor(rest/60),s=rest%60;document.getElementById('tm').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
+document.getElementById('bIni').onclick=function(){
+  if(iv)return;var fim=Date.now()+rest*1000;
+  iv=setInterval(function(){rest=Math.max(0,Math.round((fim-Date.now())/1000));mostra();
+    if(rest===0){clearInterval(iv);iv=null;if(navigator.vibrate)navigator.vibrate([300,150,300]);alert('Meia hora concluída! Pare por hoje e marque o dia como feito.');}},500);
+};
+document.getElementById('bPar').onclick=function(){if(iv){clearInterval(iv);iv=null;}};
+document.getElementById('bZer').onclick=function(){if(iv){clearInterval(iv);iv=null;}rest=TOT;mostra();};
+
+// ---- Abas ----
+function aba(v){
+  ['hoje','lista','sim'].forEach(function(k){document.getElementById('v-'+k).classList.toggle('hide',k!==v);});
+  [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.classList.toggle('on',a.dataset.v===v);});
+  if(v==='lista'){var h=document.querySelector('.hoje2');if(h)h.scrollIntoView({block:'center'});}
+}
+[].forEach.call(document.querySelectorAll('.nav a'),function(a){a.onclick=function(e){e.preventDefault();aba(a.dataset.v);};});
+function tudo(){contagem();progresso();cardHoje();lista();sims();}
+tudo();mostra();
+</script>
+</body>
+</html>
