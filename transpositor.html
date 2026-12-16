@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261216170350';</script>
+<script>window.APP_VERSAO = '20261216171929';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -3458,7 +3458,9 @@ const exAtual = {};
 function gerarEx(a) { return a.gerar(P.nivel[a.id], hojeN); }
 // Plano do dia (45 ou 60 min): calculado ao montar a aba e ao trocar o tempo, para não mudar no meio do estudo
 let PD = null;
-const planoHoje = () => PD || (PD = planoDoDia(P, hojeN, P.tempoDia === 45 ? 45 : P.tempoDia === 15 ? 15 : 60));
+// 🌙 Cheguei tarde (vale só hoje): plano de 15 min, baixinho, e opção de estudar em silêncio (teoria) sem perder a sequência
+const noiteHoje = () => !!(P.noite && P.noite.dia === hojeN);
+const planoHoje = () => PD || (PD = Object.assign(planoDoDia(P, hojeN, noiteHoje() ? 15 : P.tempoDia === 45 ? 45 : P.tempoDia === 15 ? 15 : 60), { noite: noiteHoje() }));
 const minDe = a => planoHoje().min[a.id] || a.min;
 const foraHoje = id => planoHoje().fora.includes(id);
 let hojeMaisAberto = false;   // "Mais do dia" continua aberto quando o cartão é redesenhado
@@ -3481,8 +3483,9 @@ function desenharCabecalho() {
     <div class="labio-chk">💋 Como está o lábio hoje? ${[['ok', '🙂 Normal'], ['cansado', '😐 Cansado'], ['dolorido', '😣 Inchado / dolorido']].map(([v, t]) => `<button class="b mini ${pd.labio === v ? '' : 'b2'}" data-lab="${v}">${t}</button>`).join('')}</div>
     ${pd.labio === 'cansado' ? `<p class="foco-txt">😐 <b>Lábio cansado:</b> ${pd.corrido ? "" : "plano de 45 min, "}menos flexibilidade e técnica, <b>sem agudo hoje</b> (fique até o sol5). Toque suave e descanse mais.</p>` : ""}
     ${pd.labio === 'dolorido' ? '<p class="foco-txt">😣 <b>Lábio inchado ou dolorido:</b> hoje só o essencial, bem suave (pp), sem agudo. Lábio dolorido no dia seguinte costuma ser <b>pressão demais</b> do bocal: use só a pressão para o som sair. Se doer de novo amanhã, folga.</p>' : ''}
-    <div class="tempo-dia">Hoje tenho <button class="b mini ${pd.corrido && pd.labio !== 'dolorido' ? '' : 'b2'}" data-td="15">15 min</button><button class="b mini ${!pd.corrido && pd.total === 45 ? '' : 'b2'}" data-td="45">45 min</button><button class="b mini ${!pd.corrido && pd.total === 60 ? '' : 'b2'}" data-td="60">60 min</button></div>
-    ${pd.corrido && pd.labio !== 'dolorido' ? '<p class="foco-txt">⏱️ <b>Dia corrido:</b> aquecimento, notas longas e o hino. Conta como dia estudado: o que vale é não parar.</p>' : ''}
+    <div class="tempo-dia">Hoje tenho <button class="b mini ${!pd.noite && pd.corrido && pd.labio !== 'dolorido' ? '' : 'b2'}" data-td="15">15 min</button><button class="b mini ${!pd.noite && !pd.corrido && pd.total === 45 ? '' : 'b2'}" data-td="45">45 min</button><button class="b mini ${!pd.noite && !pd.corrido && pd.total === 60 ? '' : 'b2'}" data-td="60">60 min</button><button class="b mini ${pd.noite ? '' : 'b2'}" data-noite>🌙 Cheguei tarde</button></div>
+    ${pd.noite ? `<div class="foco-txt noite-box">🌙 <b>Cheguei tarde: 15 min baixinho.</b> Com 🔇 surdina (marque lá em cima) e tocando <b>piano</b>: aquecimento curto, notas longas suaves e o hino do dia. Nada de agudo à noite: o lábio já está cansado do dia.<br><b>Sem condições de tocar?</b> Estude em silêncio, que também conta como dia estudado: <button class="b b2 mini" data-noite-teoria>🧠 Treino de harmonia (5 min)</button> <button class="b b2 mini" data-noite-dedo>🤫 Dedilhar o hino cantando baixinho</button>${(P.feito[hoje] || []).some(x => x === 'silencio' || x === 'teoria') ? ' <b>✅ estudo em silêncio feito</b>' : ' <button class="b b2 mini" data-noite-ok>✅ Estudei em silêncio</button>'}<br><small>Amanhã, no carro: 🎼 Harmonia › 🚗 Modo carro.</small> <button class="b b2 mini" data-noite-sair>Voltar ao plano normal</button></div>` : ''}
+    ${!pd.noite && pd.corrido && pd.labio !== 'dolorido' ? '<p class="foco-txt">⏱️ <b>Dia corrido:</b> aquecimento, notas longas e o hino. Conta como dia estudado: o que vale é não parar.</p>' : ''}
     ${linhaDecor()}
     <details class="hoje-mais"${hojeMaisAberto ? ' open' : ''}><summary>➕ Mais do dia <small>escuta, Arban de hoje, aulas, lábio, níveis</small></summary>
     ${escutaHTML()}${arbanHTML()}
@@ -3502,9 +3505,14 @@ function desenharCabecalho() {
   if (bn) bn.onclick = () => { P.cultoTreinoNormal = hoje; salvar(); PD = null; parar(); montar(); };
   desenharEtapa();
   $('estHoje').querySelectorAll('[data-td]').forEach(b => b.onclick = () => {
-    const v = +b.dataset.td; if (v === (P.tempoDia || 60)) return;
-    P.tempoDia = v; salvar(); PD = null; parar(); montar();
+    const v = +b.dataset.td; if (v === (P.tempoDia || 60) && !noiteHoje()) return;
+    P.tempoDia = v; P.noite = null; salvar(); PD = null; parar(); montar();
   });
+  const bnt = $('estHoje').querySelector('[data-noite]'); if (bnt) bnt.onclick = () => { if (noiteHoje()) return; P.noite = { dia: hojeN }; salvar(); PD = null; parar(); montar(); };
+  const bns = $('estHoje').querySelector('[data-noite-sair]'); if (bns) bns.onclick = () => { P.noite = null; salvar(); PD = null; parar(); montar(); };
+  const bno = $('estHoje').querySelector('[data-noite-ok]'); if (bno) bno.onclick = () => marcarDia('silencio');
+  const bnh = $('estHoje').querySelector('[data-noite-teoria]'); if (bnh) bnh.onclick = () => { if (window.harmoniaTreino) window.harmoniaTreino(); };
+  const bnd = $('estHoje').querySelector('[data-noite-dedo]'); if (bnd) bnd.onclick = () => { alert('Abra o hino do dia (parte "Hino do dia" aqui embaixo) e dedilhe os pistões cantando a melodia baixinho, no ritmo. Treina a leitura e o dedilhado sem fazer barulho. Depois toque em "✅ Estudei em silêncio".'); const d = $('est_repert'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
   $('estHoje').querySelectorAll('[data-lab]').forEach(b => b.onclick = () => {
     P.labioEstado = { dia: hojeN, e: b.dataset.lab }; salvar(); PD = null; parar(); montar();
   });
@@ -4259,7 +4267,10 @@ async function desenharSom() {
   });
 }
 let somFim = null;
-window.estudoTeste = { graficoAfinacao, registrarLabio };   // para testes
+window.estudoTeste = { graficoAfinacao, registrarLabio };
+// estudo sem tocar (teoria/harmonia, dedilhado em silêncio) também conta como dia estudado na sequência
+function marcarDia(tag) { const f = P.feito[hoje] = P.feito[hoje] || []; if (!f.includes(tag)) { f.push(tag); salvar(); } try { desenharCabecalho(); } catch (e) {} }
+window.estudoMarcarDia = marcarDia;   // para testes
 
 // ---------- Início ----------
 window.addEventListener('DOMContentLoaded', () => {
@@ -7295,7 +7306,7 @@ window.bibAnaliseLivre = analiseLivre; // para testes
     if (!LEIT.on) return;
     if (LEIT.i >= LEIT.frases.length) {
       if (LEIT.fila.length) { const prox = LEIT.fila.shift(); return carregarCap(prox).then(lerProxima); }
-      pararLeitura(); mostrarLeitura('✅ Fim da leitura.'); return;
+      pararLeitura(); mostrarLeitura('✅ Fim da leitura.'); if (window.estudoMarcarDia) window.estudoMarcarDia('teoria'); return;
     }
     const u = new SpeechSynthesisUtterance(LEIT.frases[LEIT.i]), v = vozBoa(); if (v) u.voice = v; u.lang = 'pt-BR'; u.rate = H.vel || 1;
     const g = ++LEIT.gen;   // fala cancelada (pular/voltar/parar) não avança a fila
@@ -7344,7 +7355,7 @@ window.bibAnaliseLivre = analiseLivre; // para testes
   function novoTreino() { const i = Math.min(H.semana, S.length - 1); Q = { i, n: 0, ok: 0, total: 8, atual: null }; proxPergunta(); }
   function proxPergunta() {
     const box = $h('hmTreino'); if (!box || !Q) return;
-    if (Q.n >= Q.total) { const k = 's' + Q.i; H.quiz[k] = Math.max(H.quiz[k] || 0, Q.ok); salvar();
+    if (Q.n >= Q.total) { const k = 's' + Q.i; H.quiz[k] = Math.max(H.quiz[k] || 0, Q.ok); salvar(); if (window.estudoMarcarDia) window.estudoMarcarDia('teoria');
       box.innerHTML = `<p><b>${Q.ok} de ${Q.total}</b> certas. ${Q.ok >= 7 ? '🎉 Muito bem!' : Q.ok >= 5 ? 'Bom! Repita amanhã.' : 'Releia o capítulo e tente de novo.'}</p><button class="b mini" id="hmDeNovo">🧠 De novo</button>`;
       $h('hmDeNovo').onclick = novoTreino; Q = null; return; }
     const q = GER[tipoDoDia(Q.i)](); Q.atual = q; Q.n++;
@@ -7396,6 +7407,9 @@ window.bibAnaliseLivre = analiseLivre; // para testes
   }
   carregar();
   window.harmoniaDesenhar = desenhar;
+  // 🌙 Cheguei tarde (aba do trompete): vai para a Harmonia já no treino rápido
+  window.harmoniaTreino = () => { const b = document.querySelector('#estInstr [data-ei="harmonia"]'); if (b) b.click(); else desenhar();
+    const d = $h('hmTreinoBox'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } novoTreino(); };
   window.harmoniaParar = pararLeitura;
   window.harmoniaTeste = { S, GER, falavel, campo: (t, m) => campo(parse(t), m), escala: t => escala(parse(t)).map(N) };
 })();
