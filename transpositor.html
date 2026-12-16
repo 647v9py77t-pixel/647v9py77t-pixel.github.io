@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Transpositor</title>
-<script>window.APP_VERSAO = '20261210155442';</script>
+<script>window.APP_VERSAO = '20261216170350';</script>
 <style>
 :root{--azul:#1f3a5f;--ouro:#f2c14e;--fundo:#f4f1ea;--card:#fff;--txt:#1d1d1f;--sub:#6b6b70;--borda:#e2ddd2;--verm:#c0392b;--b2:#e7e2d6;--b2txt:#1f3a5f;--campo:#fff;--pre:#faf8f3;--h2:#1f3a5f;
   --seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6b70' stroke-width='2'/%3E%3C/svg%3E")}
@@ -564,6 +564,14 @@ body.aula-aberta{overflow:hidden}
 .est-instr button.on{background:var(--ac,#0a84ff);color:#fff}
 #p_estudo.so-flauta>:not(#estInstr):not(#flautaEstudo){display:none!important}
 #p_estudo:not(.so-flauta) #flautaEstudo{display:none}
+#p_estudo.so-harm>:not(#estInstr):not(#harmEstudo){display:none!important}
+#p_estudo:not(.so-harm) #harmEstudo{display:none}
+.est-instr button{padding:10px 4px;font-size:14px}
+.hm-player{margin-top:10px;padding:12px;border-radius:12px;background:var(--b2)}.hm-player p{font-size:17px;line-height:1.45;margin:8px 0}
+.hm-ops{display:grid;gap:8px;margin-top:10px}.hm-ops .b{width:100%;text-align:left}
+.hm-certa{background:#2e9d4f!important;color:#fff!important}.hm-errada{background:#d9534f!important;color:#fff!important}
+.hm-lista{padding-left:22px}.hm-lista li{margin:10px 0}.hm-lista li.feita{opacity:.55}.hm-lista li.atual{font-weight:600}
+[data-vel].on{background:var(--ac,#0a84ff);color:#fff}
 .fl-barra{height:8px;border-radius:4px;background:var(--b2);overflow:hidden}.fl-barra>div{height:100%;background:var(--ac,#0a84ff)}
 .fl-ok{display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600}.fl-cont{margin:10px 0;padding:10px;border-radius:10px;background:var(--b2)}
 .fl-pt{margin:8px 0;background:#fff;border-radius:8px;padding:4px}
@@ -594,8 +602,9 @@ body.aula-aberta{overflow:hidden}
   </div>
 
   <section class="pane" id="p_estudo">
-    <div class="card est-instr" id="estInstr"><button data-ei="trompete" class="on">🎺 Trompete</button><button data-ei="flauta">🪈 Flauta transversal</button></div>
+    <div class="card est-instr" id="estInstr"><button data-ei="trompete" class="on">🎺 Trompete</button><button data-ei="flauta">🪈 Flauta</button><button data-ei="harmonia">🎼 Harmonia</button></div>
     <div id="flautaEstudo"></div>
+    <div id="harmEstudo"></div>
     <div class="card surd-card"><label class="surd-chk"><input type="checkbox" class="surdinaChk"> 🔇 <b>Estou com surdina</b> <small>(wah-wah / Harmon, a "bubble" de alumínio)</small></label><p class="note surd-info" hidden>Modo surdina ligado: o app aceita o som mais baixo, não conta erro de oitava causado pela surdina e avalia a afinação pela sua constância (a surdina deixa todas as notas mais altas). Desligue quando tirar a surdina.</p></div>
     <div class="card" id="estHoje"></div>
     <div class="card" id="estEtapa"></div>
@@ -6778,7 +6787,12 @@ window.syncTeste = { syncJuntar, syncJuntarEstudo, syncAnotPortavel, syncAnotLoc
 // Para a aba Estudo (hinos em MIDI): índice e download da nuvem
 window.nuvem = { itens: () => NV.itens, baixar: (id, k) => nvApi(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, true, k ? id + '/' + k : ''), token: () => !!nvToken(), entrar: nvEntrar };
 // Estudo de flauta (flauta.js, fora deste bloco): ler/atualizar o índice, baixar e abrir um PDF da nuvem numa página
-window.flautaNuvem = { itens: () => NV.itens, carregar: nvCarregarIndice, atualizar: nvAtualizarIndice, token: () => !!nvToken(), entrar: nvEntrar, baixarUI: nvBaixarUI, abrir: (id, pag) => acAbrir(id, pag, false), toast: toastB };
+window.flautaNuvem = { itens: () => NV.itens, carregar: nvCarregarIndice, atualizar: nvAtualizarIndice, token: () => !!nvToken(), entrar: nvEntrar, baixarUI: nvBaixarUI, abrir: (id, pag) => acAbrir(id, pag, false), toast: toastB,
+  // texto das páginas de..ate (com quebras de linha) de um PDF já baixado: para o app ler em voz alta (Harmonia)
+  texto: async (id, de, ate) => { await prepararPdf(); const r = await idbGet('arquivos', id); if (!r || !r.dados) throw new Error('sem arquivo');
+    const doc = await pdfjsLib.getDocument({ data: r.dados.slice(0) }).promise, out = [];
+    try { for (let n = de; n <= Math.min(ate, doc.numPages); n++) out.push(await textoComLayout(await doc.getPage(n))); } finally { try { doc.destroy(); } catch (e) {} }
+    return out; } };
 window.rpTestar = { paginarTexto, rpFontes, acSincronizar, grupoDe, lerListaCulto };   // para testes
 
 // ---------- Início ----------
@@ -7095,12 +7109,15 @@ window.bibAnaliseLivre = analiseLivre; // para testes
   }
 
   // ---------- troca Trompete / Flauta ----------
+  // 🎺 Trompete / 🪈 Flauta / 🎼 Harmonia (harmonia.js desenha a dele)
   function aplicar() {
-    const fl = ativa(), pane = $f('p_estudo'); if (!pane) return;
-    pane.classList.toggle('so-flauta', fl);
-    document.querySelectorAll('#estInstr [data-ei]').forEach(b => b.classList.toggle('on', (b.dataset.ei === 'flauta') === fl));
+    let modo = 'trompete'; try { modo = localStorage.getItem('tp_estInstr') || 'trompete'; } catch (e) {}
+    const fl = modo === 'flauta', hm = modo === 'harmonia', pane = $f('p_estudo'); if (!pane) return;
+    pane.classList.toggle('so-flauta', fl); pane.classList.toggle('so-harm', hm);
+    document.querySelectorAll('#estInstr [data-ei]').forEach(b => b.classList.toggle('on', b.dataset.ei === modo));
     const s = $f('afSom'); if (s && !s.dataset.fixo) s.textContent = fl ? 'flauta: nota real' : 'escrito para trompete em Si♭';
     if (fl) desenhar(); else pararSom();
+    if (hm && window.harmoniaDesenhar) window.harmoniaDesenhar(); else if (!hm && window.harmoniaParar) window.harmoniaParar();
   }
   function iniciar() {
     carregar();
@@ -7112,6 +7129,275 @@ window.bibAnaliseLivre = analiseLivre; // para testes
   }
   window.flautaTeste = { ETAPAS, LIVROS, longasDoDia, abcLongas, notasAprendidas };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();
+</script>
+<script>// ===== Estudo de HARMONIA (teoria), seguindo o plano de 24 semanas da apostila do Lucas =====
+// "Harmonia musical para músicos de igreja" (Flávio Paiva Gomes) fica SÓ no Drive do Lucas (protegida, nunca no site).
+// Aqui ficam só: semana → capítulo/páginas e a meta em palavras nossas; o texto do livro é lido do PDF no aparelho.
+// 🎧 Ouvir: o app lê o capítulo em voz alta (voz do iPhone), para estudar no carro — pedido do Lucas (16/12/2026:
+// "chegando tarde", "tipo audio book, consigo escutar no carro"). 🧠 Treino rápido: perguntas geradas pelo app.
+(function () {
+  const $h = id => document.getElementById(id);
+  const escH = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const LIVRO = /harmonia musical para m.sicos de igreja/i;
+
+  // semana: capítulo, páginas do PDF (= número impresso), meta prática (resumo nosso) e o tipo de treino
+  const S = [
+    ['1', 'Notas, tons e semitons', [4, 4], 'Dizer os 12 sons, os enarmônicos (F# = Gb) e onde não há nota no meio (Mi–Fá e Si–Dó), sem pensar.', 'notas'],
+    ['2', 'Escala maior: tons com sustenidos', [5, 5], 'Escrever e tocar as escalas de C, G, D, A e E falando os graus em voz alta.', 'escala'],
+    ['2', 'Círculo das quintas e tons com bemóis', [5, 5], 'Escalas de F, Bb, Eb e Ab; reconhecer o tom pela armadura e achar o relativo menor.', 'escala'],
+    ['3', 'Intervalos', [6, 6], 'Montar 2ª, 3ª, 4ª, 5ª, 6ª, 7ª e 8ª a partir de C, G e F contando os semitons.', 'intervalo'],
+    ['3', 'Intervalos de ouvido + revisão dos caps. 1–3', [4, 6], 'Reconhecer de ouvido 3ª maior, 3ª menor, 5ª justa e 7ª menor; refazer os exercícios 1 a 3.', 'ouvido'],
+    ['4', 'Tríades maiores e menores', [7, 7], 'Montar tríades maiores e menores sobre C, G, D, F e Bb, nota por nota, sem tabela.', 'triade'],
+    ['4', 'Diminutas, aumentadas e inversões', [7, 7], 'As quatro tríades sobre a mesma nota, e tocar com a terça e com a quinta no baixo.', 'triade'],
+    ['1–4', 'Revisão no repertório', [4, 7], 'Pegar 2 louvores conhecidos e dizer de que tríade e inversão é cada acorde.', 'mistura'],
+    ['5', 'Campo harmônico maior', [8, 9], 'Os sete acordes de C, G, D, F, Bb e Eb, e tocar I–IV–V–I em cada tom.', 'campo'],
+    ['5', 'Funções e substituições', [8, 9], 'Explicar repouso, preparação e tensão; trocar I por vi e IV por ii num louvor conhecido.', 'campo'],
+    ['6', 'Campo harmônico menor', [10, 10], 'Campos de Am, Em, Bm, Dm, Gm e Cm, e o relativo maior de cada um.', 'menor'],
+    ['6', 'As três escalas menores + revisão dos caps. 5–6', [8, 10], 'Usar o V maior (i–iv–V–i) em Am, Em e Dm; campos maior e menor sem tabela.', 'menor'],
+    ['7', 'Tétrades: maj7, m7 e 7', [11, 11], 'Imaj7, ii7, V7 e vi7 em C, G e F, ouvindo a cor de cada sétima.', 'tetrade'],
+    ['7', 'ø7, dim7, sus e add9', [11, 11], 'Usar sus4–3 e add9 num louvor de adoração, no máximo um acorde "colorido" por frase.', 'tetrade'],
+    ['8', 'Progressões do louvor', [12, 13], 'I–V–vi–IV, vi–IV–I–V, ii–V–I e I–vi–IV–V em três tons.', 'progressao'],
+    ['8', 'Progressões por momento do culto', [12, 13], 'Montar uma sequência de abertura, uma de adoração e uma de ponte.', 'progressao'],
+    ['9', 'Cadências', [14, 14], 'Achar cadência autêntica, plagal, meia-cadência e deceptiva em 4 louvores.', 'mistura'],
+    ['9', 'Condução de vozes e baixo que desce', [14, 14], 'Ligar I–V/7–vi–IV com notas comuns e o baixo andando por grau, em C, G e D.', 'progressao'],
+    ['10', 'Dominantes secundários e diminuto de passagem', [15, 15], 'Colocar V7/ii, V7/V e V7/vi numa progressão simples.', 'dominante'],
+    ['10', 'Empréstimo modal + revisão dos caps. 7–10', [11, 15], 'Trocar o IV pelo iv menor num refrão e comparar.', 'dominante'],
+    ['11', 'Transposição e números romanos', [16, 16], 'Transpor 2 louvores para o tom do cantor passando pelos graus.', 'transpor'],
+    ['12', 'Tirando música de ouvido', [17, 17], 'Tirar 1 louvor novo: tônica, maior ou menor, baixo e graus prováveis.', 'mistura'],
+    ['13–14', 'Arranjo e harmonia por instrumento', [18, 20], 'Introdução, virada e a parte do seu instrumento (ou 2ª voz) para 1 louvor.', 'mistura'],
+    ['Final', 'Projeto final e exercícios', [21, 21], 'Exercícios finais sem tabela, 2 louvores de ouvido e 1 arranjo no ensaio.', 'mistura'],
+  ];
+  const FASES = [[1, 6, 'Fundamentos'], [7, 12, 'Acordes e campos'], [13, 18, 'Cor e movimento'], [19, 24, 'Da teoria ao culto']];
+  const SESS = [['entender', 'Entender', 'Ouça ou leia o capítulo com o instrumento na mão e toque os exemplos.'],
+    ['fixar', 'Fixar', 'Faça os exercícios do capítulo sem olhar o gabarito, em pelo menos 3 tons. Use o 🧠 Treino rápido.'],
+    ['aplicar', 'Aplicar', 'Pegue um louvor do culto e marque os graus, as cadências ou o recurso da semana.']];
+
+  let H = null;
+  function carregar() { try { H = JSON.parse(localStorage.getItem('tp_harmonia') || 'null'); } catch (e) {} H = Object.assign({ semana: 0, feito: {}, quiz: {}, vel: 1 }, H || {}); }
+  function salvar() { try { localStorage.setItem('tp_harmonia', JSON.stringify(H)); } catch (e) {} }
+
+  // ---------- teoria (para o treino) ----------
+  const LET = 'CDEFGAB', PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const md = (n, m) => ((n % m) + m) % m;
+  const nome = (L, a) => L + (a > 0 ? '#'.repeat(a) : 'b'.repeat(-a));
+  const parse = s => ({ L: s[0], a: (s.slice(1).match(/#/g) || []).length - (s.slice(1).match(/b/g) || []).length });
+  // nota a "passos" letras acima e "semi" semitons acima (grafia certa: Eb e não D#)
+  function acima(n, passos, semi) { const i = LET.indexOf(n.L), L = LET[(i + passos) % 7]; const alvo = md(PC[n.L] + n.a + semi, 12); let a = md(alvo - PC[L], 12); if (a > 6) a -= 12; return { L, a }; }
+  const MAIOR = [0, 2, 4, 5, 7, 9, 11], MENOR = [0, 2, 3, 5, 7, 8, 10];
+  const escala = (t, m) => (m || MAIOR).map((s, k) => acima(t, k, s));
+  const QUAL_M = ['', 'm', 'm', '', '', 'm', 'dim'], QUAL_m = ['m', 'dim', '', 'm', 'm', '', ''];
+  const QUAL_T = ['maj7', 'm7', 'm7', 'maj7', '7', 'm7', 'm7b5'];
+  const campo = (t, menor) => escala(t, menor ? MENOR : MAIOR).map((n, k) => nome(n.L, n.a) + (menor ? QUAL_m : QUAL_M)[k]);
+  const ROM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+  const TONS = ['C', 'G', 'D', 'A', 'E', 'F', 'Bb', 'Eb', 'Ab'].map(parse), TONS_m = ['A', 'E', 'B', 'D', 'G', 'C'].map(parse);
+  const INTERV = [['2ª maior', 1, 2], ['3ª menor', 2, 3], ['3ª maior', 2, 4], ['4ª justa', 3, 5], ['5ª justa', 4, 7], ['6ª maior', 5, 9], ['7ª menor', 6, 10], ['7ª maior', 6, 11], ['8ª justa', 7, 12]];
+  const TRI = [['maior', '', 4, 7], ['menor', 'm', 3, 7], ['diminuta', 'dim', 3, 6], ['aumentada', 'aug', 4, 8]];
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const N = n => nome(n.L, n.a);
+  function opcoes(certa, erradas) { const o = [certa]; for (const e of erradas) if (!o.includes(e) && o.length < 4) o.push(e); return o.sort(() => Math.random() - 0.5); }
+  const GER = {
+    notas() { const k = pick([['C#', 'Db'], ['D#', 'Eb'], ['F#', 'Gb'], ['G#', 'Ab'], ['A#', 'Bb']]); if (Math.random() < 0.5) return { p: `Qual o enarmônico de ${k[0]}?`, c: k[1], o: opcoes(k[1], ['Cb', 'Fb', 'E#', 'B#', 'Gb', 'Ab', 'Db']) };
+      const par = pick([['E', 'F', 'meio tom'], ['B', 'C', 'meio tom'], ['C', 'D', 'um tom'], ['F', 'G', 'um tom'], ['A', 'B', 'um tom'], ['E', 'F#', 'um tom']]); return { p: `De ${par[0]} até ${par[1]} é…`, c: par[2], o: ['meio tom', 'um tom', 'um tom e meio'] }; },
+    escala() { const t = pick(TONS), e = escala(t), g = 1 + Math.floor(Math.random() * 6); return { p: `Na escala de ${N(t)} maior, qual é o ${g + 1}º grau?`, c: N(e[g]), o: opcoes(N(e[g]), [N(acima(e[g], 0, 1)), N(acima(e[g], 0, -1)), N(e[(g + 1) % 7]), N(e[g - 1])]) }; },
+    intervalo() { const t = pick(TONS.slice(0, 7)), iv = pick(INTERV), n = acima(t, iv[1], iv[2]); return { p: `Qual nota fica uma ${iv[0]} acima de ${N(t)}?`, c: N(n), o: opcoes(N(n), [N(acima(t, iv[1], iv[2] - 1)), N(acima(t, iv[1], iv[2] + 1)), N(acima(t, iv[1] - 1, iv[2] - 2 > 0 ? iv[2] - 2 : 1))]) }; },
+    ouvido() { const iv = pick([['3ª maior', 4], ['3ª menor', 3], ['5ª justa', 7], ['7ª menor', 10]]), base = 57 + Math.floor(Math.random() * 7); return { p: 'Ouça (▶) e diga o intervalo:', c: iv[0], o: ['3ª maior', '3ª menor', '5ª justa', '7ª menor'], som: [base, base + iv[1]] }; },
+    triade() { const t = pick(TONS.concat([parse('B'), parse('F#')])), q = pick(TRI.slice(0, S[H.semana][0] === '4' && H.semana === 5 ? 2 : 4)); const n3 = acima(t, 2, q[2]), n5 = acima(t, 4, q[3]); const c = [t, n3, n5].map(N).join(' – ');
+      return { p: `Notas da tríade ${N(t)}${q[1]} (${q[0]})?`, c, o: opcoes(c, TRI.map(x => [t, acima(t, 2, x[2]), acima(t, 4, x[3])].map(N).join(' – '))) }; },
+    campo() { const t = pick(TONS), c = campo(t), g = Math.floor(Math.random() * 7); return { p: `No campo harmônico de ${N(t)} maior, qual é o ${ROM[g].toLowerCase() === ROM[g] ? '' : ''}${g + 1}º grau (${['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'][g]})?`, c: c[g], o: opcoes(c[g], [c[(g + 1) % 7], c[(g + 4) % 7], c[g].endsWith('m') ? c[g].slice(0, -1) : c[g].replace(/dim$/, '') + 'm']) }; },
+    menor() { const t = pick(TONS_m), c = campo(t, true), g = pick([0, 2, 3, 4, 5, 6]); const rel = acima(t, 2, 3);
+      if (Math.random() < 0.3) return { p: `Qual o relativo maior de ${N(t)}m?`, c: N(rel), o: opcoes(N(rel), [N(acima(t, 4, 7)), N(acima(t, 3, 5)), N(acima(t, 5, 8))]) };
+      if (g === 4 && Math.random() < 0.5) { const V = N(acima(t, 4, 7)); return { p: `Em ${N(t)}m, qual é o V maior (o que "puxa" para o i)?`, c: V, o: opcoes(V, [V + 'm', c[6], c[3]]) }; }
+      return { p: `No campo de ${N(t)} menor, qual é o ${g + 1}º grau?`, c: c[g], o: opcoes(c[g], [c[(g + 1) % 7], c[(g + 3) % 7], c[(g + 5) % 7]]) }; },
+    tetrade() { const t = pick(TONS.slice(0, 7)), e = escala(t), g = pick([0, 1, 3, 4, 5, 6]); const r = e[g], q = QUAL_T[g];
+      const ac = N(r) + q, nt = [0, 2, 4, 6].map(k => N(e[(g + k) % 7])).join(' – ');
+      return { p: `Em ${N(t)} maior, as notas de ${ac}?`, c: nt, o: opcoes(nt, [[0, 2, 4, 5].map(k => N(e[(g + k) % 7])).join(' – '), [0, 2, 4].map(k => N(e[(g + k) % 7])).join(' – ') + ' – ' + N(acima(e[(g + 6) % 7], 0, -1)), [0, 2, 4, 6].map(k => N(e[(g + k + 1) % 7])).join(' – ')]) }; },
+    progressao() { const t = pick(TONS.slice(0, 8)), c = campo(t), pr = pick([[0, 4, 5, 3], [5, 3, 0, 4], [1, 4, 0], [0, 5, 3, 4], [0, 3, 4, 3]]); const certa = pr.map(g => c[g]).join(' – ');
+      const lbl = pr.map(g => ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'][g]).join('–');
+      return { p: `${lbl} em ${N(t)}?`, c: certa, o: opcoes(certa, [pr.map(g => c[(g + 1) % 7]).join(' – '), pr.map(g => c[(g + 6) % 7]).join(' – '), pr.map(g => campo(TONS[(TONS.indexOf(t) + 1) % TONS.length])[g]).join(' – ')]) }; },
+    dominante() { const t = pick(TONS.slice(0, 7)), e = escala(t), g = pick([1, 4, 5]); const alvo = campo(t)[g], d = N(acima(e[g], 4, 7)) + '7';
+      return { p: `Em ${N(t)} maior, qual é o dominante secundário que prepara o ${alvo} (V7/${['', 'ii', '', '', 'V', 'vi'][g]})?`, c: d, o: opcoes(d, [N(acima(e[g], 3, 5)) + '7', N(e[(g + 4) % 7]) + '7', N(acima(e[g], 4, 7)) + 'm7']) }; },
+    transpor() { const a = pick(TONS), b = pick(TONS.filter(x => x !== a)), pr = pick([[0, 4, 5, 3], [0, 3, 4], [5, 3, 0, 4]]); const ca = campo(a), cb = campo(b);
+      const certa = pr.map(g => cb[g]).join(' – ');
+      return { p: `Transponha ${pr.map(g => ca[g]).join(' – ')} (tom de ${N(a)}) para ${N(b)}:`, c: certa, o: opcoes(certa, [pr.map(g => cb[(g + 1) % 7]).join(' – '), pr.map(g => campo(TONS[(TONS.indexOf(b) + 1) % TONS.length])[g]).join(' – '), pr.map(g => cb[(g + 5) % 7]).join(' – ')]) }; },
+  };
+  const ORDEM = ['notas', 'escala', 'intervalo', 'triade', 'campo', 'menor', 'tetrade', 'progressao', 'dominante', 'transpor'];
+  function tipoDoDia(i) { const t = S[i][4]; if (t !== 'mistura') return t; const ja = ORDEM.filter(x => S.slice(0, i + 1).some(s => s[4] === x)); return pick(ja.length ? ja : ['notas']); }
+
+  // ---------- som (ouvir intervalo) ----------
+  let actx = null;
+  function tocarNotas(ms) {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+    let t = actx.currentTime + 0.05;
+    const um = (m, t0, d) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.2, t0 + 0.03); g.gain.linearRampToValueAtTime(0, t0 + d); o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + d + 0.05); };
+    ms.forEach(m => { um(m, t, 0.8); t += 0.85; }); ms.forEach(m => um(m, t, 1.3));
+  }
+
+  // ---------- 🎧 leitura em voz alta ----------
+  const NOTA_PT = { C: 'Dó', D: 'Ré', E: 'Mi', F: 'Fá', G: 'Sol', A: 'Lá', B: 'Si' };
+  const QUAL_PT = [['maj7', ' com sétima maior'], ['7M', ' com sétima maior'], ['m7b5', ' meio diminuto'], ['ø7', ' meio diminuto'], ['ø', ' meio diminuto'], ['dim7', ' diminuto com sétima'], ['dim', ' diminuto'], ['°', ' diminuto'],
+    ['aug', ' aumentado'], ['m7', ' menor com sétima'], ['m6', ' menor com sexta'], ['m', ' menor'], ['sus4', ' com quarta suspensa'], ['sus2', ' com segunda suspensa'], ['sus', ' suspenso'], ['add9', ' com nona'], ['9', ' com nona'], ['7', ' com sétima'], ['6', ' com sexta']];
+  const RE_AC = /^([A-G])(#|b)?(maj7|7M|m7b5|ø7|ø|dim7|dim|°|aug|m7|m6|m|sus4|sus2|sus|add9|9|7|6)?(?:\/([A-G])(#|b)?)?$/;
+  const ROMS = { i: 'um', ii: 'dois', iii: 'três', iv: 'quatro', v: 'cinco', vi: 'seis', vii: 'sete' };
+  const RE_ROM = /^(vii|vi|iv|v|iii|ii|i)(°|ø7|ø|7|maj7)?$/i;
+  function falarAcorde(tok, forcar) {
+    const m = tok.match(RE_AC); if (!m) return null;
+    if (!m[2] && !m[3] && !m[4] && !forcar) return null;
+    let s = NOTA_PT[m[1]] + (m[2] === '#' ? ' sustenido' : m[2] === 'b' ? ' bemol' : '');
+    if (m[3]) s += (QUAL_PT.find(q => q[0] === m[3]) || ['', ''])[1];
+    if (m[4]) s += ' com baixo em ' + NOTA_PT[m[4]] + (m[5] === '#' ? ' sustenido' : m[5] === 'b' ? ' bemol' : '');
+    return s;
+  }
+  function falarRom(tok) { const m = tok.match(RE_ROM); if (!m) return null; let s = ROMS[m[1].toLowerCase()]; if (m[2] === '°') s += ' diminuto'; else if (m[2] && m[2].startsWith('ø')) s += ' meio diminuto'; else if (m[2] === '7') s += ' com sétima'; else if (m[2] === 'maj7') s += ' com sétima maior'; return s; }
+  const ORD = { '2ª': 'segunda', '3ª': 'terça', '4ª': 'quarta', '5ª': 'quinta', '6ª': 'sexta', '7ª': 'sétima', '8ª': 'oitava', '9ª': 'nona' };
+  // texto do PDF → frases boas para a voz (tira cabeçalhos, lê cifra e graus por extenso)
+  function falavel(paginas) {
+    const linhas = paginas.join('\n').split('\n').map(l => l.trim()).filter(l => l && !/^([A-ZÁÉÍÓÚÇÃÕÊÂ0-9·] ){3,}/.test(l) && !/^Harmonia Musical para Músicos de Igreja/.test(l) && !/^\d{1,2}$/.test(l));
+    let t = linhas.join('\n').replace(/-\n(?=[a-zà-ú])/g, '').replace(/\n(?=[a-zà-ú(])/g, ' ').replace(/[ \t]+/g, ' ');
+    t = t.replace(/(\d)ª/g, m => ORD[m] || m).replace(/→/g, ' vai para ').replace(/\s\+\s/g, ' mais ').replace(/Cap\. ?/g, 'Capítulo ').replace(/\bex\./gi, 'exemplo');
+    // graus em sequência (I–V–vi–IV, I–V/7–vi–IV, V7/ii): por extenso antes de separar as palavras
+    const R1 = '(?:vii|vi|iv|v|iii|ii|i|VII|VI|IV|V|III|II|I)(?:°|ø7|ø|maj7|7)?(?:\\/(?:7|vii|vi|iv|v|iii|ii|VII|VI|IV|V|III|II))?';
+    const umGrau = g => { const [a, b] = g.split('/'); const fa = falarRom(a) || a; if (!b) return fa; return b === '7' ? fa + ' com a sétima no baixo' : fa + ' do ' + (falarRom(b) || b); };
+    t = t.replace(new RegExp(`(?<![\\wÀ-ú])${R1}(?:\\s?–\\s?${R1})+(?![\\wÀ-ú])`, 'g'), ch => ch.split(/\s?–\s?/).map(umGrau).join(', '));
+    t = t.replace(new RegExp(`(?<![\\wÀ-ú])(?:VII|VI|IV|V|III|II|I|vii|iv|iii|ii)(?:°|ø7|ø|maj7|7)?\\/(?:vii|vi|iv|v|iii|ii|VII|VI|IV|V|III|II)(?![\\wÀ-ú])`, 'g'), umGrau);
+    // por palavra: cifras (Am, F#, G/B, Cmaj7) e notas soltas em sequência (C – E – G)
+    t = t.split('\n').map(l => {
+      const toks = l.split(/(\s+|–|·|,|\(|\)|:|\.|;|=)/), sep = x => !x || /^(\s+|–|·|,|\(|\)|:|\.|;|=)$/.test(x);
+      const viz = (k, d) => { for (let j = k + d; j >= 0 && j < toks.length; j += d) if (!sep(toks[j])) return toks[j]; return ''; };
+      const ehNota = x => RE_AC.test(x);
+      return toks.map((x, k) => {
+        if (!x || /^\s+$/.test(x)) return x;
+        if (x === '–' || x === '·') return ', ';
+        if (/^[A-G](#|b)?$/.test(x)) {
+          if (x.length > 1 || 'CDFGB'.includes(x) || ehNota(viz(k, -1)) || ehNota(viz(k, 1))) return falarAcorde(x, true);
+          return x;   // "A" e "E" sozinhos podem ser palavras ("A escala…")
+        }
+        // "Em": acorde (Mi menor) só no meio de uma lista de cifras; "Em Dó maior:", "Em G:" é a preposição
+        if (x === 'Em') { const a = viz(k, -1), d1 = viz(k, 1); let k2 = k + 1; while (k2 < toks.length && sep(toks[k2])) k2++; const d2 = viz(k2, 1);
+          let k3 = k2 + 1; while (k3 < toks.length && /^\s*$/.test(toks[k3])) k3++; const doisPontos = toks[k3] === ':';
+          if (doisPontos || !(ehNota(a) || (!a && ehNota(d1) && ehNota(d2)))) return x; }
+        if (x === 'vi' && (/^(menor|maior|grau)$/.test(viz(k, 1)) || /^(um|dois|três|quatro|cinco|sete)$/.test(viz(k, -1)))) return 'seis';
+        const ac = falarAcorde(x); if (ac) return ac;
+        if (/^(VII|VI|IV|V|III|II|I|vii|iv|iii|ii)(°|ø7|ø|maj7|7)?$/.test(x)) return falarRom(x) || x;
+        if (x === '#') return 'sustenido';
+        return x;
+      }).join('');
+    }).join('\n');
+    t = t.replace(/diminuto(\s+diminuto)+/g, 'diminuto');
+    // frases curtas para a fila de fala (o iPhone corta falas longas)
+    return t.split(/(?<=[.!?:;])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 1)
+      .flatMap(s => s.length < 220 ? [s] : s.split(/,\s+/).reduce((a, p) => { if (a.length && (a[a.length - 1] + ', ' + p).length < 200) a[a.length - 1] += ', ' + p; else a.push(p); return a; }, []));
+  }
+  const vozBoa = () => { const vs = speechSynthesis.getVoices().filter(v => /^pt/i.test(v.lang)); return vs.find(v => /pt[-_]BR/i.test(v.lang) && /(premium|aprimorad|enhanced|luciana|felipe|francisca|neural)/i.test(v.name + v.voiceURI)) || vs.find(v => /pt[-_]BR/i.test(v.lang)) || vs[0] || null; };
+  const LEIT = { frases: [], i: 0, on: false, titulo: '', fila: [], gen: 0 };
+  function lerProxima() {
+    if (!LEIT.on) return;
+    if (LEIT.i >= LEIT.frases.length) {
+      if (LEIT.fila.length) { const prox = LEIT.fila.shift(); return carregarCap(prox).then(lerProxima); }
+      pararLeitura(); mostrarLeitura('✅ Fim da leitura.'); return;
+    }
+    const u = new SpeechSynthesisUtterance(LEIT.frases[LEIT.i]), v = vozBoa(); if (v) u.voice = v; u.lang = 'pt-BR'; u.rate = H.vel || 1;
+    const g = ++LEIT.gen;   // fala cancelada (pular/voltar/parar) não avança a fila
+    u.onend = () => { if (g !== LEIT.gen) return; LEIT.i++; lerProxima(); };
+    u.onerror = e => { if (g !== LEIT.gen || e.error === 'interrupted' || e.error === 'canceled') return; LEIT.i++; lerProxima(); };
+    mostrarLeitura(); speechSynthesis.speak(u);
+  }
+  async function baixarLivro() {
+    const Nv = window.flautaNuvem; if (!Nv) throw new Error('Abra a aba ⛪ Culto uma vez e volte aqui.');
+    if (!(Nv.itens() || []).length) { try { await Nv.carregar(); } catch (e) {} }
+    let n = (Nv.itens() || []).find(x => LIVRO.test(x.n));
+    if (!n && Nv.token()) { try { Nv.toast('☁️ Atualizando o índice da nuvem…'); await Nv.atualizar(); } catch (e) {} n = (Nv.itens() || []).find(x => LIVRO.test(x.n)); }
+    if (!n) { if (!Nv.token()) { if (confirm('A apostila fica no seu Google Drive. Entrar com sua conta Google agora?')) Nv.entrar(); return null; } throw new Error('Não achei a apostila no índice da nuvem. Toque em 🔄 na faixa ☁️ do Culto.'); }
+    return await Nv.baixarUI(n);
+  }
+  async function carregarCap(i) {
+    const m = await baixarLivro(); if (!m) throw new Error('');
+    const pg = await window.flautaNuvem.texto(m.id, S[i][2][0], S[i][2][1]);
+    LEIT.frases = [`Semana ${i + 1}. ${S[i][0].length < 4 ? 'Capítulo ' + S[i][0] + '.' : ''} ${S[i][1]}.`, ...falavel(pg), ...falavel([`Meta desta semana: ${S[i][3]}`])];
+    LEIT.i = 0; LEIT.titulo = `Semana ${i + 1} · ${S[i][1]}`; H.ouvindo = { s: i, f: 0 }; salvar();
+  }
+  async function ouvir(i, seguir) {
+    if (!('speechSynthesis' in window)) { alert('Este aparelho não tem leitura em voz alta.'); return; }
+    pararLeitura(); mostrarLeitura('⏳ Preparando a leitura…');
+    try { await carregarCap(i); } catch (e) { mostrarLeitura(''); if (e.message) alert(e.message); return; }
+    // modo carro: segue pelos próximos capítulos sem repetir páginas já lidas (semanas de revisão e do mesmo capítulo pulam)
+    LEIT.fila = []; if (seguir) { let fim = S[i][2][1]; for (let k = i + 1; k < S.length; k++) if (S[k][2][0] > fim) { LEIT.fila.push(k); fim = S[k][2][1]; } }
+    LEIT.on = true; if (typeof keepAwake === 'function') keepAwake(true);
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    lerProxima();
+  }
+  function pararLeitura() { LEIT.on = false; try { speechSynthesis.cancel(); } catch (e) {} if (typeof keepAwake === 'function') keepAwake(false); mostrarLeitura(); }
+  function mostrarLeitura(msg) {
+    const b = $h('hmPlayer'); if (!b) return;
+    if (msg != null && !LEIT.on) { b.innerHTML = msg ? `<p class="note">${escH(msg)}</p>` : ''; return; }
+    if (!LEIT.on) { b.innerHTML = ''; return; }
+    const f = LEIT.frases[LEIT.i] || '';
+    b.innerHTML = `<div class="hm-player"><b>🎧 ${escH(LEIT.titulo)}</b> <small>(${LEIT.i + 1}/${LEIT.frases.length})</small><p>${escH(f)}</p>
+      <div class="row" style="gap:6px"><button class="b b2 mini" data-lt="-1">⏮ Voltar</button><button class="b mini" data-lt="0">⏸ Parar</button><button class="b b2 mini" data-lt="1">Pular ⏭</button></div></div>`;
+    b.querySelectorAll('[data-lt]').forEach(x => x.onclick = () => { const d = +x.dataset.lt; if (!d) { pararLeitura(); return; }
+      LEIT.gen++; speechSynthesis.cancel(); LEIT.i = Math.max(0, LEIT.i + d); setTimeout(lerProxima, 150); });
+  }
+
+  // ---------- 🧠 treino rápido ----------
+  let Q = null;
+  function novoTreino() { const i = Math.min(H.semana, S.length - 1); Q = { i, n: 0, ok: 0, total: 8, atual: null }; proxPergunta(); }
+  function proxPergunta() {
+    const box = $h('hmTreino'); if (!box || !Q) return;
+    if (Q.n >= Q.total) { const k = 's' + Q.i; H.quiz[k] = Math.max(H.quiz[k] || 0, Q.ok); salvar();
+      box.innerHTML = `<p><b>${Q.ok} de ${Q.total}</b> certas. ${Q.ok >= 7 ? '🎉 Muito bem!' : Q.ok >= 5 ? 'Bom! Repita amanhã.' : 'Releia o capítulo e tente de novo.'}</p><button class="b mini" id="hmDeNovo">🧠 De novo</button>`;
+      $h('hmDeNovo').onclick = novoTreino; Q = null; return; }
+    const q = GER[tipoDoDia(Q.i)](); Q.atual = q; Q.n++;
+    box.innerHTML = `<p class="note">Pergunta ${Q.n} de ${Q.total} · ${Q.ok} certas</p><p style="font-size:17px"><b>${escH(q.p)}</b></p>${q.som ? '<button class="b b2 mini" id="hmSom">▶ Ouvir</button>' : ''}
+      <div class="hm-ops">${q.o.map(o => `<button class="b b2" data-op="${escH(o)}">${escH(o)}</button>`).join('')}</div>`;
+    if (q.som) { $h('hmSom').onclick = () => tocarNotas(q.som); tocarNotas(q.som); }
+    box.querySelectorAll('[data-op]').forEach(b => b.onclick = () => {
+      const certo = b.dataset.op === q.c; if (certo) Q.ok++;
+      box.querySelectorAll('[data-op]').forEach(x => { x.disabled = true; if (x.dataset.op === q.c) x.classList.add('hm-certa'); });
+      if (!certo) b.classList.add('hm-errada');
+      setTimeout(proxPergunta, certo ? 700 : 1800);
+    });
+  }
+
+  // ---------- desenho ----------
+  function desenhar() {
+    const box = $h('harmEstudo'); if (!box) return;
+    const i = Math.min(H.semana, S.length - 1), s = S[i], fase = FASES.find(f => i + 1 >= f[0] && i + 1 <= f[1]);
+    const fe = H.feito['s' + i] || {}, nFe = SESS.filter(x => fe[x[0]]).length;
+    box.innerHTML = `<div class="card"><h2 style="margin:0 0 4px">🎼 Harmonia (teoria)</h2>
+      <p class="note" style="margin:0 0 8px">Semana <b>${i + 1} de 24</b> · fase ${FASES.indexOf(fase) + 1}: ${escH(fase[2])}</p>
+      <div class="fl-barra"><div style="width:${Math.round(i / 23 * 100)}%"></div></div>
+      <h3 style="margin:12px 0 4px">${s[0].length < 4 ? 'Capítulo ' + escH(s[0]) + ' · ' : ''}${escH(s[1])}</h3>
+      <p><b>Meta:</b> ${escH(s[3])}</p>
+      <p class="note">Apostila "Harmonia musical para músicos de igreja", pág. ${s[2][0]}${s[2][1] > s[2][0] ? '–' + s[2][1] : ''}. Três sessões curtas na semana bastam; só passe quando cumprir a meta sem olhar as tabelas.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="b" id="hmOuvir">🎧 Ouvir o capítulo</button><button class="b b2" id="hmOuvirTudo">🚗 Modo carro (segue os próximos)</button>
+        <button class="b b2 mini" id="hmAbrir">📖 Abrir na apostila</button></div>
+      <div id="hmPlayer"></div>
+      <p class="note" style="margin-top:6px">No carro: deixe a tela do celular ligada (o app não deixa apagar enquanto lê); com a tela bloqueada o iPhone para a voz.
+        Velocidade: ${[0.85, 1, 1.15, 1.3].map(v => `<button class="b b2 mini ${H.vel === v ? 'on' : ''}" data-vel="${v}">${v}×</button>`).join(' ')}</p></div>
+      <details class="card est-area"><summary><span class="ck">${nFe === 3 ? '✅' : '🗓️'}</span><span class="nm">Sessões da semana</span><span class="mt">${nFe} de 3</span></summary>
+        <div class="est-corpo" style="padding:4px 16px 16px">${SESS.map(x => `<label class="fl-ok"><input type="checkbox" data-ss="${x[0]}" ${fe[x[0]] ? 'checked' : ''}> ${x[1]} <small style="font-weight:400">— ${escH(x[2])}</small></label>`).join('')}
+        <div class="row" style="gap:8px;margin-top:12px">${i < 23 ? '<button class="b mini" id="hmProx">✓ Cumpri a meta: próxima semana</button>' : ''}${i > 0 ? '<button class="b b2 mini" id="hmVolta">◀ Semana anterior</button>' : ''}</div></div></details>
+      <details class="card est-area" id="hmTreinoBox"><summary><span class="ck">🧠</span><span class="nm">Treino rápido (5 min)</span><span class="mt">${H.quiz['s' + i] != null ? 'melhor: ' + H.quiz['s' + i] + '/8' : '8 perguntas'}</span></summary>
+        <div class="est-corpo" style="padding:4px 16px 16px" id="hmTreino"><p>Perguntas da matéria da semana (e revisão das anteriores), geradas pelo app. Dá para fazer em silêncio, à noite.</p><button class="b mini" id="hmComecar">🧠 Começar</button></div></details>
+      <details class="card est-area"><summary><span class="ck">📋</span><span class="nm">As 24 semanas</span><span class="mt">ver plano</span></summary>
+        <div class="est-corpo" style="padding:4px 16px 16px"><ol class="hm-lista">${S.map((x, k) => `<li class="${k < i ? 'feita' : k === i ? 'atual' : ''}"><b>${escH(x[1])}</b>${x[0].length < 4 ? ' <small>(cap. ' + escH(x[0]) + ')</small>' : ''}<br><small>${escH(x[3])}</small><br><button class="b b2 mini" data-ouvir="${k}">🎧 Ouvir</button></li>`).join('')}</ol></div></details>`;
+    $h('hmOuvir').onclick = () => ouvir(i, false);
+    $h('hmOuvirTudo').onclick = () => ouvir(i, true);
+    $h('hmAbrir').onclick = async () => { try { const m = await baixarLivro(); if (m) await window.flautaNuvem.abrir(m.id, s[2][0]); } catch (e) { if (e.message) alert(e.message); } };
+    box.querySelectorAll('[data-vel]').forEach(b => b.onclick = () => { H.vel = +b.dataset.vel; salvar(); box.querySelectorAll('[data-vel]').forEach(x => x.classList.toggle('on', x === b)); });
+    box.querySelectorAll('[data-ss]').forEach(c => c.onchange = () => { H.feito['s' + i] = H.feito['s' + i] || {}; H.feito['s' + i][c.dataset.ss] = c.checked; salvar(); });
+    box.querySelectorAll('[data-ouvir]').forEach(b => b.onclick = () => { window.scrollTo(0, 0); ouvir(+b.dataset.ouvir, false); });
+    $h('hmComecar').onclick = novoTreino;
+    const p = $h('hmProx'); if (p) p.onclick = () => { if (!confirm('Cumpriu a meta desta semana sem olhar as tabelas? Passar para a próxima?')) return; H.semana++; salvar(); pararLeitura(); desenhar(); window.scrollTo(0, 0); };
+    const v = $h('hmVolta'); if (v) v.onclick = () => { H.semana = Math.max(0, H.semana - 1); salvar(); desenhar(); };
+    if (LEIT.on) mostrarLeitura();
+  }
+  carregar();
+  window.harmoniaDesenhar = desenhar;
+  window.harmoniaParar = pararLeitura;
+  window.harmoniaTeste = { S, GER, falavel, campo: (t, m) => campo(parse(t), m), escala: t => escala(parse(t)).map(N) };
 })();
 </script>
 <script>// ===== Atualização automática =====
